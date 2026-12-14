@@ -1,0 +1,40 @@
+# Assistente de atendimento com RAG
+
+## Contexto
+- Projeto de portfólio e aprendizado: explique o porquê das decisões.
+- Escopo: docs/escopo.md (fonte de verdade). Plano: docs/plano.md (leia só a
+  seção do dia). Progresso: docs/progresso.md. Decisões: docs/adr/.
+- Ao fim de cada sessão, atualize docs/progresso.md.
+
+## Comandos (criados no Dia 1)
+- make dev    → sobe tudo via Docker Compose
+- make test   → pytest (unit + integration)
+- make lint   → ruff + mypy (api), eslint + tsc (web)
+- make evals  → roda evals/ contra o agente (sob demanda, nunca no push)
+
+## Arquitetura
+- Camadas: routers → services → repositories. Router não faz SQL.
+- Canais implementam channels/base.py. O agente não importa nada de channels/.
+- Webhook só valida e enfileira; o worker processa e responde.
+- O agente só acessa dados via tools. Toda entrada/saída de API usa schema Pydantic.
+
+## Neutralidade de nicho
+- Nada específico de academia fora de seed/ e da configuração do negócio.
+- Código, prompts e modelos falam em "negócio", "recurso", "agendamento";
+  nomes, horários, modalidades e tom vêm da configuração ou dos documentos.
+- Checagem: `grep -riE "academia|pulso|muscula|personal" apps/api/app` deve vir vazio.
+
+## Custo: R$ 0
+- Só planos gratuitos. Não sugira serviço ou modelo pago.
+- Embeddings locais com fastembed. Provedor e modelo de LLM via variável de ambiente.
+- Testes nunca chamam LLM real: use TestModel/FunctionModel do PydanticAI.
+- Evals só sob demanda (make evals ou workflow manual), nunca em push/PR.
+
+## Regras
+- Commits sempre semânticos (Conventional Commits, em português):
+  `tipo(escopo opcional): descrição`, com tipo feat, fix, docs, test, refactor,
+  chore, ci ou build. Um assunto por commit.
+- Nunca commitar .env nem chaves.
+- Nunca editar migration já aplicada; crie outra.
+- Toda feature nova vem com teste. Não desative testes para passar.
+- Antes de implementar algo grande, proponha o plano e espere aprovação.
