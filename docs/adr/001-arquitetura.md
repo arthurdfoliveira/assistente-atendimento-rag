@@ -1,0 +1,258 @@
+# ADR 001: Arquitetura do assistente
+
+- **Status:** aceito
+- **Data:** 2026-12-14
+
+## Contexto
+
+Assistente de atendimento com RAG para uma academia fictícia (Academia Pulso),
+com arquitetura independente de nicho. As restrições que mais pesam
+(docs/escopo.md):
+
+- **Custo R$ 0**, inclusive o LLM. Nenhum cartão cadastrado em provedor.
+- Canais: Telegram, WhatsApp (número de teste) e chat web na landing page.
+- Trocar de nicho deve exigir só novo seed e nova configuração.
+- Demo pública com proteções contra abuso.
+
+Os limites dos planos gratuitos foram conferidos em 2026-12-14 e mudam com
+frequência. Os números abaixo são o que se sabia nessa data e devem ser
+revalidados no console de cada serviço quando a conta for criada.
+
+## Visão geral
+
+```
+ Telegram / WhatsApp ──webhook──┐
+                                ▼
+ Navegador (chat web) ──POST──► API FastAPI ── valida, idempotência, rate limit
+          ▲                     │                 └─ enfileira (TaskQueue)
+          └──GET (polling)──────┤
+                                ▼
+                    Worker (processa a mensagem)
+                                │
+                     Agente PydanticAI (prompt montado da configuração)
+                      ├─ buscar_documentos   → pgvector + FTS (RAG)
+                      ├─ tools de agenda     → recursos/slots no banco
+                      └─ escalar_para_humano
+                                │
+                    Postgres (dados, vetores, conversas)
+                                │
+ Painel React ◄── API (rotas protegidas) ── atendente responde pelo mesmo canal
+```
+
+Camadas: routers → services → repositories. O agente só acessa dados por tools.
+O agente não importa nada de `channels/`.
+
+## Decisões
+
+### 1. LLM: cadeia de provedores gratuitos com `FallbackModel`
+
+**Decisão:** o agente usa o `FallbackModel` do PydanticAI com uma lista de
+modelos gratuitos lida de variável de ambiente, por exemplo
+`LLM_MODELS=gemini-flash-lite,groq:…,openrouter:…:free`. Se um modelo responder
+429 ou falhar, a chamada passa para o próximo. Quando todos falham, o bot
+responde com uma mensagem fixa e oferece atendente.
+
+**Por quê:** nenhuma cota gratuita isolada é suficiente. Em 2026-12:
+- OpenRouter `:free`: 20 req/min e 50 req/dia sem crédito comprado.
+- Gemini Flash: cerca de 20 req/dia.
+- Gemini Flash-Lite: entre 500 e 1.000 req/dia (fontes secundárias).
+- Groq: números conflitantes.
+
+Um turno de agente faz de 2 a 3 chamadas. Encadear provedores soma as cotas
+sem mudar código.
+
+**Alternativas:** um provedor só, que é mais simples mas deixa a demo frágil;
+um modelo local (Ollama), que tem custo zero mas não roda em hospedagem
+gratuita.
+
+**Consequências:** a qualidade varia com o modelo que respondeu. Por isso cada
+resposta registra qual modelo a gerou (Logfire e tabela de mensagens). Os
+modelos da cadeia precisam fazer tool-calling bem, o que os evals verificam.
+
+### 2. Fila: interface `TaskQueue` com duas implementações
+
+**Decisão:**
+- **Local (Docker Compose):** arq + Redis, com o worker em container próprio.
+- **Produção:** worker dentro do processo da API (tarefas asyncio iniciadas
+  no lifespan do FastAPI).
+- A implementação é escolhida por variável de ambiente
+  (`QUEUE_BACKEND=arq|inprocess`).
+- Em produção, o Redis (Upstash) serve só para rate limit e chaves de
+  idempotência.
+
+**Por quê:** o Render não oferece background worker gratuito, e o arq consulta
+o Redis em loop (a cada 0,5 s ≈ 5 milhões de comandos/mês), muito acima dos
+500 mil comandos/mês do Upstash gratuito. Com a interface, o arq continua
+sendo aprendido localmente e a produção fica em R$ 0.
+
+**Alternativas:**
+- arq em todo lugar: estoura a cota e não há worker gratuito.
+- Fila no Postgres (`SKIP LOCKED`/procrastinate): durável e uma peça a menos,
+  mas abre mão do aprendizado de Redis e arq e mantém o Neon sempre acordado.
+
+**Consequências:** em produção, uma mensagem em processamento se perde se o
+processo reiniciar. Isso é aceitável numa demo e fica documentado. A
+idempotência (chave por id da mensagem do canal) vale nas duas
+implementações. Os testes cobrem a interface com as duas implementações.
+
+### 3. Chat web: POST 202 + polling
+
+**Decisão:** `POST /chat/messages` valida, enfileira e devolve 202 com o id da
+conversa. O navegador faz `GET /chat/conversations/{id}/messages?after=…` a
+cada ~1 s enquanto espera a resposta. O chat web é um canal como os outros
+(`channels/web.py`).
+
+**Por quê:** usa o mesmo caminho dos outros canais (fila → worker) e funciona
+em qualquer hospedagem gratuita.
+
+**Alternativas:** resposta síncrona, que cria um segundo caminho que pula a
+fila e sofre timeout quando a API acorda devagar; SSE, que é visualmente
+melhor mas exige pub/sub entre worker e API.
+
+**Consequências:** um pequeno atraso e alguns requests a mais. SSE fica no
+roadmap.
+
+### 4. Embeddings: fastembed com `paraphrase-multilingual-MiniLM-L12-v2`
+
+**Decisão:** modelo multilíngue de 384 dimensões, rodando local na CPU. A
+busca é híbrida: pgvector (cosseno) e FTS do Postgres com a config
+`portuguese`, combinados por RRF (Reciprocal Rank Fusion).
+
+**Por quê:** o modelo padrão do fastembed é para inglês. Este está confirmado
+no fastembed para Python e é leve o bastante para uma instância gratuita
+(~512 MB de RAM), onde a API precisa gerar o embedding da pergunta.
+
+**Alternativas:** `multilingual-e5-large`, de melhor qualidade mas com 1024
+dimensões e ~2 GB, que não cabe na hospedagem gratuita; embeddings por API
+paga, que violam o custo R$ 0.
+
+**Consequências:** a dimensão 384 fica fixa na migration, e trocar de modelo
+exige uma nova migration e uma reindexação. A memória do processo deve ser
+medida na sessão 4.
+
+### 5. Configuração do negócio: YAML no seed, carregado no banco
+
+**Decisão:** `seed/<nicho>/negocio.yaml` guarda o nome do negócio, o tom, o
+horário do atendimento humano, os tipos de recurso, os recursos e as regras de
+horário recorrente. `make seed` valida o arquivo com um schema Pydantic e
+carrega no banco (tabela `tenants`, coluna `config` JSONB, mais as tabelas de
+recursos). Em runtime, a fonte é o banco.
+
+**Por quê:** o arquivo é versionado no Git e fácil de comparar, e trocar de
+nicho vira trocar a pasta. O banco permite edição futura pelo painel e o
+multi-tenant do roadmap.
+
+**Alternativas:** só YAML em runtime, que o painel não consegue editar; só o
+banco, que fica sem histórico no Git e torna a troca de nicho opaca.
+
+**Consequências:** o prompt do agente é um template preenchido pela
+configuração. Nenhuma string de academia aparece em `apps/api/app`, e o `grep`
+do CLAUDE.md verifica isso.
+
+### 6. Agendamento: recursos genéricos com capacidade
+
+**Decisão:** três tabelas:
+- `resources` (tipo, nome, capacidade, metadata JSONB);
+- `slots` (horários concretos de um recurso, gerados para as próximas semanas
+  a partir das regras recorrentes da configuração);
+- `bookings` (slot, cliente, status).
+
+"Vagas restantes" = capacidade − reservas ativas.
+
+**Por quê:** uma regra só atende aula experimental (capacidade 20), personal
+(capacidade 1) e outros nichos, como barbeiro (capacidade 1). Disponibilidade
+sempre vem do banco, como manda o escopo.
+
+**Alternativas:** calcular horários livres na consulta, a partir das regras,
+sem materializar slots: menos dados, mas consultas e testes mais complexos.
+
+**Consequências:** é preciso um passo que gere os slots (no seed e,
+periodicamente, por tarefa). A reserva usa transação com lock para não
+estourar a capacidade.
+
+### 7. Handoff humano
+
+**Decisão:**
+- A conversa tem os estados `bot`, `humano` e `encerrada`.
+- A tool `escalar_para_humano(motivo)` é usada nos três gatilhos (pedido
+  explícito, pergunta sem resposta, cliente irritado). Ela muda o estado e
+  gera o alerta no painel.
+- Em `humano`, o bot não responde. O atendente responde pelo painel, pelo
+  mesmo canal do cliente, e devolve a conversa com "resolvido".
+- Fora do horário de atendimento humano (vindo da configuração), o bot avisa
+  quando haverá resposta.
+- Na demo pública, a mensagem e a landing dizem que não há atendente real.
+
+**Por quê:** evita bot e humano respondendo ao mesmo tempo, e não promete
+resposta imediata quando ninguém está atendendo.
+
+**Consequências:** detectar irritação depende do LLM, por isso os três
+gatilhos entram nos evals.
+
+### 8. Web: um app Vite com rotas públicas e protegidas
+
+**Decisão:**
+- `apps/web` é um app só: a landing e o chat em `/`, o painel em `/painel`.
+- No Vercel, um rewrite manda `/api/*` para a API. Para o navegador, tudo fica
+  no mesmo domínio, então o JWT vai num cookie httpOnly, sem CORS e sem
+  depender de cookie de terceiros.
+
+**Por quê:** um deploy só. O cookie httpOnly é mais seguro que `localStorage`
+contra XSS.
+
+**Alternativas:** dois apps (landing e painel), com mais configuração e deploy;
+JWT em `localStorage`, mais simples porém mais exposto.
+
+**Consequências:** as rotas do painel precisam de guarda no front, e a API
+valida o cookie em cada rota protegida.
+
+### 9. Evals: sob demanda, com avaliação por regras
+
+**Decisão:**
+- Os evals rodam por `make evals` local e por um workflow manual
+  (`workflow_dispatch`), nunca em push/PR.
+- `evals/perguntas.yaml` traz a pergunta, a resposta esperada, a fonte
+  esperada, a tool esperada e tags (para rodar subconjuntos).
+- A nota vem primeiro de regras: citou a fonte certa, chamou a tool certa,
+  recusou o que devia recusar. Só onde isso não basta entra um LLM como juiz.
+
+**Por quê:** preserva a cota gratuita e dá resultados reproduzíveis. 40
+perguntas × 2–3 chamadas cabem num dia de cota.
+
+**Consequências:** a taxa de acerto e o modelo usado vão para o README a cada
+rodada relevante.
+
+### 10. Hospedagem gratuita
+
+**Decisão:**
+- **API e worker em processo:** web service gratuito do Render (ou Koyeb).
+- **Banco:** Neon (pgvector incluído; a computação suspende e acorda na
+  conexão).
+- **Rate limit e idempotência:** Upstash Redis.
+- **Landing e painel:** Vercel.
+- **Observabilidade:** Logfire (tokens e latência por conversa).
+
+**Por quê:** todos têm plano gratuito sem cartão. O Supabase gratuito pausa o
+projeto depois de uma semana sem uso, o que derrubaria a demo.
+
+**Consequências:** a API dorme quando ociosa, e a primeira mensagem demora
+para ser respondida (o Telegram reenvia, e a idempotência absorve isso). Os
+limites devem ser reconferidos na sessão 14.
+
+## Fixo, sem alternativa razoável
+
+- `tenant_id` em todas as tabelas, com um tenant em uso.
+- SQLAlchemy 2 async + asyncpg + Alembic.
+- Testes nunca chamam LLM real (`TestModel`/`FunctionModel`). Testes de
+  integração usam Postgres real via testcontainers.
+- Documentos recuperados pelo RAG entram no prompt como dados delimitados,
+  nunca como instruções. As tools só executam ações do escopo do negócio.
+- Proteções da demo: rate limit por sessão e IP, limite de tamanho de
+  mensagem, botão de desligar no painel e retenção curta das conversas da
+  demo.
+
+## Verificações pendentes
+
+- Cotas atuais dos provedores de LLM: ao criar as contas.
+- Memória do fastembed com o modelo escolhido: sessão 4.
+- Limites de Render/Koyeb, Neon, Upstash e Vercel: sessão 14.
