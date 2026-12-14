@@ -77,3 +77,13 @@ O README e a divulgação do projeto devem deixar isso explícito.
 - Informação dinâmica (vagas, disponibilidade de personais) vai para o
   banco e é consultada por tools. Nunca responder disponibilidade a
   partir de documento.
+
+## Demo pública
+- Canais de teste público: bot do Telegram e chat web (widget na landing
+  page). WhatsApp só com número de teste, para o vídeo.
+- Proteções: limite de mensagens por sessão e por IP, limite de tamanho
+  de mensagem, limite de gasto no provedor de LLM, aviso de que os dados
+  são fictícios e botão para desligar o bot.
+- Landing page em apps/web (rota pública): o que é o projeto, chat de
+  demonstração, vídeo, diagrama, link do GitHub e seção sobre outros nichos.
+  Entra no Dia 16, depois do deploy e do README.
