@@ -1,0 +1,41 @@
+[project]
+name = "api"
+version = "0.1.0"
+description = "API do assistente de atendimento com RAG"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.168.0",
+    "pydantic-settings>=2.16.4",
+    "uvicorn[standard]>=0.57.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W: estilo PEP 8 · F: erros reais (pyflakes) · I: ordem de imports
+# B: armadilhas comuns (bugbear) · UP: sintaxe moderna · SIM: simplificações
+# ASYNC: erros em código async · S: segurança (bandit) · RUF: regras do ruff
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "ASYNC", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert é o jeito idiomático de verificar no pytest
+"tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
