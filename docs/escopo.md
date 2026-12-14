@@ -54,3 +54,26 @@ desenhado para poder ser adaptado a clientes reais depois.
 - Pergunta fora do escopo é recusada; pedido de humano vira alerta no painel.
 - Evals com 40 perguntas rodando no CI, com a taxa de acerto no README.
 - Deploy público e README com diagrama, demo e como rodar.
+
+## Tema e generalização
+O tema do projeto é uma academia fictícia (Academia Pulso), escolhido para
+ter um caso concreto e testável. A arquitetura é independente de nicho:
+dados do negócio ficam em configuração e em documentos, e o agendamento
+trabalha com "recursos" genéricos. Trocar de nicho deve exigir só novos
+documentos de seed e uma nova configuração, sem mudar o código do agente.
+O README e a divulgação do projeto devem deixar isso explícito.
+
+## Casos de uso a cobrir (viram evals)
+- **Horário de funcionamento:** dias úteis, fim de semana e feriados.
+- **Grade de aulas:** modalidades, dias, horários e vagas restantes.
+- **Personais:** quem atende em qual horário e agendamento de sessão.
+- **Localização:** endereço, como chegar e estacionamento.
+- **Planos e preços**, regras de cancelamento e aula experimental.
+- **Fora do escopo:** assuntos gerais devem ser recusados.
+- **Handoff humano** e tentativas de prompt injection.
+
+## Regra de dados
+- Informação estável vai para documentos (RAG).
+- Informação dinâmica (vagas, disponibilidade de personais) vai para o
+  banco e é consultada por tools. Nunca responder disponibilidade a
+  partir de documento.
