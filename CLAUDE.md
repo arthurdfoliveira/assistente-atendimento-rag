@@ -34,6 +34,9 @@
 - Commits sempre semânticos (Conventional Commits, em português):
   `tipo(escopo opcional): descrição`, com tipo feat, fix, docs, test, refactor,
   chore, ci ou build. Um assunto por commit.
+- **Sem marca do Claude:** nunca adicionar `Co-Authored-By: Claude`, "Generated
+  with Claude Code" ou qualquer outra marca de autoria do Claude/Anthropic em
+  commits, PRs, issues, tags, releases, código ou documentos. O autor é só o Arthur.
 - Nunca commitar .env nem chaves.
 - Nunca editar migration já aplicada; crie outra.
 - Toda feature nova vem com teste. Não desative testes para passar.
