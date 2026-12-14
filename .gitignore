@@ -1,4 +1,23 @@
+# Segredos
 .env
+.env.*
+!.env.example
+
+# Python
 .venv/
-node_modules/
 __pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+
+# Editor e sistema
+.vscode/
+.idea/
+.DS_Store
