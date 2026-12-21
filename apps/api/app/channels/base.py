@@ -1,0 +1,44 @@
+"""Contrato que todo canal (Telegram, WhatsApp, chat web) implementa.
+
+O resto do sistema, inclusive o agente, só enxerga `IncomingMessage` e
+`Channel`. Nunca o formato de um canal específico.
+"""
+
+from collections.abc import Mapping
+from typing import Any, Protocol
+
+from pydantic import BaseModel, ConfigDict
+
+
+class IncomingMessage(BaseModel):
+    """Mensagem recebida, já no formato neutro."""
+
+    model_config = ConfigDict(frozen=True)
+
+    channel: str
+    # Id da entrega no canal. O canal reenvia com o mesmo id quando acha que
+    # falhou, então ele é a chave de idempotência (sessão 3).
+    external_id: str
+    chat_id: str
+    sender_name: str | None
+    text: str
+
+
+class Channel(Protocol):
+    name: str
+
+    def verify(self, headers: Mapping[str, str], body: bytes) -> bool:
+        """Confere se a requisição veio mesmo do canal.
+
+        Recebe o corpo cru porque alguns canais (WhatsApp) assinam os bytes
+        exatos do corpo. Outros (Telegram) usam só um header.
+        """
+        ...
+
+    def parse(self, payload: dict[str, Any]) -> IncomingMessage | None:
+        """Converte o payload do canal. Devolve None para o que não tratamos."""
+        ...
+
+    async def send_text(self, chat_id: str, text: str) -> None:
+        """Envia uma mensagem de texto para o chat."""
+        ...

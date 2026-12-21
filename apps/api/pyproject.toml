@@ -5,15 +5,16 @@ description = "API do assistente de atendimento com RAG"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.168.0",
+    "httpx2>=2.18.1",
     "pydantic-settings>=2.16.4",
     "uvicorn[standard]>=0.57.0",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.1",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.17.7",
 ]
 
@@ -28,8 +29,9 @@ target-version = "py312"
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "ASYNC", "S", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-# assert é o jeito idiomático de verificar no pytest
-"tests/**" = ["S101"]
+# Nos testes: assert é o jeito idiomático do pytest (S101), e tokens e
+# segredos são falsos de propósito (S105, S106)
+"tests/**" = ["S101", "S105", "S106"]
 
 [tool.mypy]
 strict = true
@@ -39,3 +41,6 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+# Testes async rodam sem precisar marcar cada um com @pytest.mark.asyncio
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

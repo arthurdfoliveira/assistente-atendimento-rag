@@ -1,0 +1,21 @@
+{
+  "update_id": 712345678,
+  "message": {
+    "message_id": 1365,
+    "from": {
+      "id": 987654321,
+      "is_bot": false,
+      "first_name": "Maria",
+      "last_name": "Souza",
+      "language_code": "pt-br"
+    },
+    "chat": {
+      "id": 987654321,
+      "first_name": "Maria",
+      "last_name": "Souza",
+      "type": "private"
+    },
+    "date": 1766325600,
+    "text": "Oi, qual o horário de funcionamento?"
+  }
+}

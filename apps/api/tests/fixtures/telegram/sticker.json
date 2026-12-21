@@ -1,0 +1,27 @@
+{
+  "update_id": 712345679,
+  "message": {
+    "message_id": 1366,
+    "from": {
+      "id": 987654321,
+      "is_bot": false,
+      "first_name": "Maria",
+      "language_code": "pt-br"
+    },
+    "chat": {
+      "id": 987654321,
+      "first_name": "Maria",
+      "type": "private"
+    },
+    "date": 1766325660,
+    "sticker": {
+      "file_id": "CAACAgIAAxkBAAEB",
+      "file_unique_id": "AgADBQADwDZPEw",
+      "type": "regular",
+      "width": 512,
+      "height": 512,
+      "is_animated": false,
+      "is_video": false
+    }
+  }
+}
