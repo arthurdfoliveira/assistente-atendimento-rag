@@ -4,10 +4,16 @@
 recebida. Os testes usam isso para criar apps isolados, sem estado global.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx2
 from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
+from app.core.logging import configure_logging
+from app.routers import webhooks
 
 
 class HealthResponse(BaseModel):
@@ -15,9 +21,22 @@ class HealthResponse(BaseModel):
     env: str
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # Um cliente HTTP para o app inteiro: reaproveita conexões em vez de abrir
+    # uma por requisição, e é fechado direito quando o servidor para.
+    async with httpx2.AsyncClient(timeout=10) as http:
+        app.state.http = http
+        yield
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
+    configure_logging()
     settings = settings or get_settings()
-    app = FastAPI(title="Assistente de atendimento", version="0.1.0")
+
+    app = FastAPI(title="Assistente de atendimento", version="0.1.0", lifespan=lifespan)
+    app.state.settings = settings
+    app.include_router(webhooks.router)
 
     @app.get("/health", response_model=HealthResponse, tags=["infra"])
     async def health() -> HealthResponse:
