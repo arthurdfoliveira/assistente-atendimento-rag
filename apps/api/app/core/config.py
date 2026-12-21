@@ -8,7 +8,7 @@ os testes conseguem criar o app com a configuração que quiserem.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,6 +32,16 @@ class Settings(BaseSettings):
 
     # LLM: cadeia de modelos gratuitos, separados por vírgula (ADR 001)
     llm_models: str = ""
+
+    @field_validator("telegram_bot_token", "telegram_webhook_secret", mode="before")
+    @classmethod
+    def empty_as_none(cls, value: object) -> object:
+        # `TELEGRAM_BOT_TOKEN=` vazio no .env viraria SecretStr(""), e o canal
+        # pareceria configurado. Com segredo vazio, um header vazio passaria
+        # na validação do webhook. Vazio tem de significar "não configurado".
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 @lru_cache
