@@ -1,0 +1,59 @@
+# Roda em todo push no main e em todo PR. Evals NÃO rodam aqui (só sob demanda).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Um push novo cancela a execução anterior do mesmo branch
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# O workflow só lê o repositório
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API (lint e testes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Instalar uv (com cache pelo uv.lock)
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+
+      - name: Instalar dependências
+        working-directory: apps/api
+        # --locked falha se o uv.lock estiver desatualizado em relação ao pyproject
+        run: uv sync --locked
+
+      - name: Neutralidade de nicho
+        # Regra do CLAUDE.md: nada específico de academia no código da API
+        run: |
+          if grep -rniE "academia|pulso|muscula|personal" apps/api/app; then
+            echo "::error::Termos de nicho encontrados em apps/api/app (mova para seed/ ou para a configuração do negócio)"
+            exit 1
+          fi
+
+      - name: Lint (ruff + mypy)
+        run: make lint
+
+      - name: Testes
+        run: make test
+
+  docker:
+    name: Build da imagem da API
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: docker build --tag api:ci apps/api
