@@ -1,0 +1,201 @@
+# Progresso do projeto
+
+Diário do projeto: o que foi feito, decisões e pendências. Atualizado ao fim de
+cada sessão.
+
+---
+
+## Sessão 1 (Dia 1): 2026-12-14 e 2026-12-21
+
+### Feito
+
+- **Documentos alinhados.** `docs/escopo.md` e `docs/plano.md` revisados:
+  - custo R$ 0, inclusive o LLM;
+  - evals só sob demanda;
+  - cerca de 16 sessões, sem precisar ser em dias seguidos;
+  - chat web, proteções da demo, independência de nicho e landing page.
+- **`CLAUDE.md`** com as regras permanentes:
+  - custo R$ 0;
+  - neutralidade de nicho, com checagem por `grep`;
+  - commits semânticos;
+  - sem marca do Claude.
+- **`docs/adr/001-arquitetura.md`:** as 10 decisões de arquitetura (LLMs
+  gratuitos em cadeia, fila, chat web, embeddings, configuração do negócio,
+  recursos, handoff, web, evals, hospedagem).
+- **Esqueleto da API:**
+  - FastAPI com `GET /health`;
+  - configuração via pydantic-settings;
+  - ruff e mypy strict;
+  - pytest.
+- **Docker Compose:** api, postgres (pgvector) e redis, todos com
+  healthcheck. Makefile com `dev`, `down`, `logs`, `test`, `lint`, `fmt` e
+  `telegram-webhook`.
+- **CI no GitHub Actions** (verde): lint, testes, checagem de neutralidade e
+  build da imagem.
+- **Webhook do Telegram com eco:**
+  - `channels/base.py` (interface) e `channels/telegram.py` (adaptador);
+  - `POST /webhooks/telegram`;
+  - script do `setWebhook`;
+  - 24 testes.
+- **Histórico limpo:** a linha `Co-Authored-By: Claude` foi removida de todos
+  os commits.
+
+### Decisões e aprendizados
+
+- **Token fora dos logs:** o `httpx2` registra a URL completa em INFO, e no
+  Telegram a URL contém o token do bot. O logger `httpx2` fica em WARNING, e
+  um teste garante que o token não aparece nos logs.
+- **Segredo vazio = não configurado:** `VAR=` vazio no `.env` virava
+  `SecretStr("")`, e um header vazio passaria na validação. A configuração
+  agora converte vazio em `None`, e o `verify` recusa segredo vazio.
+- **Id da mensagem:** `external_id` do Telegram é o `update_id`, que o
+  Telegram repete quando reenvia. Ele será a chave de idempotência na sessão 3.
+- **Actions de terceiros fixadas por SHA** (ex.: `setup-uv`), porque uma tag
+  pode ser movida.
+- **Eco via `BackgroundTasks`** é provisório: a fila (`TaskQueue`) substitui
+  isso na sessão 3.
+
+### Pendências
+
+- [ ] **Teste real do bot no Telegram:** falta preencher o `.env` e registrar
+      o webhook. Ver "Como retomar" abaixo.
+- [ ] Opcional: diminuir o barulho do healthcheck no log (`GET /health` a
+      cada 5 s). Ideia: checar rápido só enquanto a API sobe, depois a cada 30 s.
+- [ ] README curto (objetivo, como rodar, roadmap), último item do Dia 1.
+- [ ] Marca do produto: fica para a sessão 15.
+
+---
+
+## Como retomar (depois de reiniciar o computador)
+
+Tudo o que foi feito está commitado e no GitHub. Os únicos arquivos que não
+vão para o Git são o `.env` (segredos) e o `.venv`, e os dois continuam na sua
+máquina.
+
+### Passo 1: abrir o Docker
+
+1. No Windows, abra o **Docker Desktop**.
+2. Espere aparecer **"Engine running"** no canto inferior esquerdo.
+
+### Passo 2: abrir o terminal 1 (API)
+
+1. Abra o terminal **Ubuntu (WSL)**, não o PowerShell.
+2. Entre na pasta do projeto:
+
+   ```bash
+   cd ~/projetos/assistente-atendimento-rag
+   ```
+
+3. Confira se o Docker responde (deve imprimir um número de versão):
+
+   ```bash
+   docker info --format '{{.ServerVersion}}'
+   ```
+
+### Passo 3: preencher o `.env` (só na primeira vez)
+
+O `.env` já existe, mas o token e o segredo estão vazios.
+
+1. **Token do bot.**
+   - No Telegram, abra o **@BotFather** (o que tem selo azul de verificado).
+   - Se ainda não criou o bot: mande `/newbot`, escolha um nome (ex.:
+     `Assistente Pulso`) e um username terminado em `bot` (ex.:
+     `assistente_pulso_bot`).
+   - Se já criou: mande `/mybots`, escolha o bot e toque em **API Token**.
+   - Copie o token. Ele tem o formato `7123456789:AAH...`.
+2. **Segredo do webhook.** No terminal, rode o comando abaixo e copie a linha
+   que ele imprimir:
+
+   ```bash
+   python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+3. **Colar no `.env`.** Abra o arquivo:
+
+   ```bash
+   nano .env
+   ```
+
+   Cole cada valor logo depois do `=`, sem espaço e sem aspas:
+
+   ```
+   TELEGRAM_BOT_TOKEN=7123456789:AAH...
+   TELEGRAM_WEBHOOK_SECRET=a-linha-que-o-python-imprimiu
+   ```
+
+   No terminal, cole com **Ctrl+Shift+V** (ou botão direito). Salve com
+   **Ctrl+O** e Enter, e saia com **Ctrl+X**.
+
+O token e o segredo são senhas: não cole em chat nem em outro arquivo. O `.env`
+está no `.gitignore`.
+
+### Passo 4: subir a API (terminal 1)
+
+```bash
+make dev
+```
+
+Espere aparecerem linhas `GET /health ... 200 OK`. Isso é normal: é o Docker
+conferindo se a API está de pé. **Deixe esse terminal aberto.**
+
+### Passo 5: abrir o túnel (terminal 2)
+
+1. Abra **outro** terminal Ubuntu (WSL).
+2. Cole o comando como está, sem trocar nada:
+
+   ```bash
+   cloudflared tunnel --url http://localhost:8000
+   ```
+
+3. Procure no quadro a URL `https://palavras-aleatorias.trycloudflare.com` e
+   copie.
+
+Esse terminal também fica aberto, e não se digita nada nele. Os avisos `WRN ...
+ICMP proxy` podem ser ignorados.
+
+**A URL muda toda vez que o cloudflared reinicia.** A URL da sessão anterior não
+vale mais.
+
+### Passo 6: registrar o webhook (terminal 3)
+
+1. Abra um **terceiro** terminal Ubuntu (WSL).
+2. Entre na pasta:
+
+   ```bash
+   cd ~/projetos/assistente-atendimento-rag
+   ```
+
+3. Rode o comando abaixo, trocando a URL pela que você copiou no passo 5:
+
+   ```bash
+   make telegram-webhook URL=https://SUA-URL.trycloudflare.com
+   ```
+
+Se der certo, aparece `Webhook registrado: https://.../webhooks/telegram`.
+
+### Passo 7: testar
+
+1. Mande uma mensagem para o seu bot no Telegram. Ele deve responder com o
+   mesmo texto.
+2. No terminal 1, deve aparecer `POST /webhooks/telegram ... 200 OK`.
+
+### Passo 8: voltar a trabalhar com o Claude
+
+Abra o Claude Code na pasta do projeto e envie:
+
+```
+Leia CLAUDE.md e docs/progresso.md. Estou retomando a sessão 1 (Dia 1):
+<diga se o teste do bot funcionou ou cole o erro>. Depois vamos fechar o
+Dia 1 (README) e seguir para o Dia 2 do docs/plano.md.
+```
+
+### Se algo der errado
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| `docker: command not found` | Docker Desktop fechado ou sem integração com o WSL | Abrir o Docker Desktop. Se persistir: Settings → Resources → WSL integration → ativar Ubuntu → Apply & restart |
+| `Erro: preencha TELEGRAM_BOT_TOKEN...` | `.env` vazio ou não salvo | Refazer o passo 3 |
+| `Erro do Telegram: Unauthorized` ou `Not Found` | Token errado ou incompleto | Copiar de novo no @BotFather (`/mybots` → API Token) |
+| Bot não responde | `make dev` iniciado antes de preencher o `.env` | Ctrl+C no terminal 1 e rodar `make dev` de novo |
+| Bot não responde e não aparece `POST /webhooks/telegram` | Túnel reiniciou (URL nova) | Refazer os passos 5 e 6 |
+| `POST /webhooks/telegram ... 401` | Segredo no `.env` diferente do registrado | Rodar o passo 6 de novo depois do `make dev` |
