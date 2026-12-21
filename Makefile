@@ -6,10 +6,10 @@ API_DIR := apps/api
 UV := cd $(API_DIR) && uv run
 
 .DEFAULT_GOAL := help
-.PHONY: help env dev down logs test lint fmt
+.PHONY: help env dev down logs test lint fmt telegram-webhook
 
 help: ## Lista os comandos
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-6s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-17s %s\n", $$1, $$2}'
 
 env: ## Cria o .env a partir do .env.example, se ainda não existir
 	@test -f .env || (cp .env.example .env && echo ".env criado a partir do .env.example")
@@ -29,8 +29,12 @@ test: ## Roda os testes (pytest)
 lint: ## Checa estilo, erros e tipos (ruff + mypy)
 	$(UV) ruff format --check .
 	$(UV) ruff check .
-	$(UV) mypy app tests
+	$(UV) mypy app tests scripts
 
 fmt: ## Formata e corrige o que der automaticamente
 	$(UV) ruff format .
 	$(UV) ruff check --fix .
+
+telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
+	@test -n "$(URL)" || (echo "Uso: make telegram-webhook URL=https://xxxx.trycloudflare.com" && exit 1)
+	cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.set_telegram_webhook "$(URL)"
