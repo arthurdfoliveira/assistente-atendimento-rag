@@ -15,7 +15,7 @@ help: ## Lista os comandos
 env: ## Cria o .env a partir do .env.example, se ainda não existir
 	@test -f .env || (cp .env.example .env && echo ".env criado a partir do .env.example")
 
-dev: env ## Sobe api, postgres e redis (Docker Compose)
+dev: env ## Sobe api, worker, postgres e redis (Docker Compose)
 	docker compose up --build
 
 down: ## Derruba a stack (os dados do banco ficam no volume)

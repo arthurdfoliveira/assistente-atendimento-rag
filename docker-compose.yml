@@ -1,5 +1,5 @@
 # Ambiente local. `make dev` sobe tudo.
-# O worker entra na sessão 3 e o web na sessão 9.
+# O web entra na sessão 9.
 
 services:
   api:
@@ -24,6 +24,29 @@ services:
       start_period: 5s
     depends_on:
       # Só sobe depois que as migrations terminarem sem erro
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  # Tira as mensagens da fila (Redis) e responde. Mesma imagem da API, outro comando.
+  worker:
+    build: ./apps/api
+    # --watch reinicia o worker quando o código muda (só em dev)
+    command: arq app.worker.WorkerSettings --watch /app/app
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app:app@postgres:5432/app
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./apps/api/app:/app/app
+    healthcheck:
+      test: ["CMD", "arq", "--check", "app.worker.WorkerSettings"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
       migrate:
         condition: service_completed_successfully
       redis:
