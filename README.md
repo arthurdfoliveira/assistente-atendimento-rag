@@ -17,10 +17,10 @@ loja, a meta é trocar só os documentos e a configuração, sem mexer no códig
 | Camada | Hoje | Planejado |
 | --- | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic | PydanticAI (agente) |
-| Dados | Postgres com pgvector e Redis no Compose, ainda sem uso pela API | SQLAlchemy, Alembic, busca híbrida, fila com arq |
+| Dados | Postgres com pgvector, SQLAlchemy e Alembic (schema pronto, ainda sem uso pela API) | Busca híbrida, fila com Redis e arq |
 | Canais | Telegram | Chat web e WhatsApp (número de teste) |
 | Web | | React, TypeScript, Vite |
-| Qualidade | pytest, ruff, mypy strict, GitHub Actions | testcontainers, evals sob demanda |
+| Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions | Evals sob demanda |
 
 O projeto usa só planos gratuitos. As decisões e os motivos estão no
 [ADR 001](docs/adr/001-arquitetura.md).
@@ -35,8 +35,8 @@ cd assistente-atendimento-rag
 make dev
 ```
 
-O `make dev` cria o `.env` a partir do `.env.example` e sobe a API, o Postgres e
-o Redis. Para conferir:
+O `make dev` cria o `.env` a partir do `.env.example` e sobe o Postgres, o
+Redis e a API, já com as migrations aplicadas. Para conferir:
 
 ```bash
 curl localhost:8000/health
@@ -58,7 +58,9 @@ curl localhost:8000/health
 | --- | --- |
 | `make dev` | Sobe a stack no Docker Compose |
 | `make down` | Derruba a stack e mantém os dados |
-| `make test` | Roda os testes |
+| `make test` | Roda todos os testes (precisa do Docker aberto) |
+| `make test-unit` | Roda só os testes unitários |
+| `make migrate` | Aplica as migrations |
 | `make lint` | Checa formatação, erros e tipos |
 | `make fmt` | Formata o código |
 
@@ -66,7 +68,7 @@ curl localhost:8000/health
 
 - [x] API, Docker Compose e CI
 - [x] Webhook do Telegram com validação de origem
-- [ ] Banco de dados e migrations
+- [x] Banco de dados e migrations
 - [ ] Fila de mensagens com idempotência
 - [ ] Ingestão de documentos e busca híbrida
 - [ ] Agente que responde citando a fonte

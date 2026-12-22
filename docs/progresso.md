@@ -62,8 +62,42 @@ cada sessão.
 
 - [ ] Opcional: diminuir o barulho do healthcheck no log (`GET /health` a
       cada 5 s). Ideia: checar rápido só enquanto a API sobe, depois a cada 30 s.
-- [ ] **Próxima: sessão 2 (Dia 2),** modelos e migrations com Alembic.
 - [ ] Marca do produto: fica para a sessão 15.
+
+---
+
+## Sessão 2 (Dia 2): 2026-12-22 (concluída)
+
+### Feito
+
+- **Modelos** em `app/models/`: tenants, documents, chunks, conversations,
+  messages, resources, slots e bookings.
+- **Migration inicial** com Alembic, aplicada pelo serviço `migrate` do Compose
+  antes de a API subir.
+- **15 testes de integração** com Postgres descartável (testcontainers): a
+  migration sobe, desce e sobe de novo; modelos e migrations não divergem; cada
+  regra do banco recusa o dado inválido.
+- **CI** com testes unitários e de integração em jobs paralelos.
+
+### Decisões e aprendizados
+
+- **testcontainers adiantado** da sessão 5: as regras moram no banco, e só um
+  Postgres de verdade as prova.
+- **O autogenerate do Alembic não vê tudo:** faltaram a extensão `vector` e o
+  import do pgvector. Toda migration gerada precisa de revisão.
+- **`alembic check` não compara `CHECK`:** mudou um `CHECK` ou os valores de um
+  estado, a migration tem de ser escrita à mão.
+- **Índices parciais** garantem uma conversa aberta por chat e uma reserva ativa
+  por cliente e horário, sem impedir o cliente de voltar depois.
+- **`messages.created_at` usa `clock_timestamp()`:** `now()` devolve a mesma hora
+  para tudo que é gravado na mesma transação, e a ordem da conversa se perderia.
+
+### Pendências
+
+- [ ] **Próxima: sessão 3 (Dia 3),** fila com Redis e arq, e idempotência.
+- [ ] Limite de vagas (reservas ≤ capacidade): sessão 7, com transação e lock.
+- [ ] Índices de busca (vetor e texto): sessão 5.
+- [ ] Opcional: diminuir o barulho do healthcheck no log.
 
 ---
 
@@ -189,8 +223,8 @@ Se der certo, aparece `Webhook registrado: https://.../webhooks/telegram`.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 2 do docs/plano.md:
-modelos e migrations. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 3 do docs/plano.md:
+fila e idempotência. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

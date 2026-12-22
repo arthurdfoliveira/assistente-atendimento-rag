@@ -152,7 +152,7 @@ do CLAUDE.md verifica isso.
 ### 6. Agendamento: recursos genéricos com capacidade
 
 **Decisão:** três tabelas:
-- `resources` (tipo, nome, capacidade, metadata JSONB);
+- `resources` (tipo, nome, capacidade, details JSONB);
 - `slots` (horários concretos de um recurso, gerados para as próximas semanas
   a partir das regras recorrentes da configuração);
 - `bookings` (slot, cliente, status).
@@ -173,11 +173,11 @@ estourar a capacidade.
 ### 7. Handoff humano
 
 **Decisão:**
-- A conversa tem os estados `bot`, `humano` e `encerrada`.
+- A conversa tem os estados `bot`, `human` e `closed`.
 - A tool `escalar_para_humano(motivo)` é usada nos três gatilhos (pedido
   explícito, pergunta sem resposta, cliente irritado). Ela muda o estado e
   gera o alerta no painel.
-- Em `humano`, o bot não responde. O atendente responde pelo painel, pelo
+- Em `human`, o bot não responde. O atendente responde pelo painel, pelo
   mesmo canal do cliente, e devolve a conversa com "resolvido".
 - Fora do horário de atendimento humano (vindo da configuração), o bot avisa
   quando haverá resposta.

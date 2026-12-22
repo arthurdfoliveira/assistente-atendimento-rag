@@ -8,7 +8,9 @@
 
 ## Comandos (criados no Dia 1)
 - make dev    → sobe tudo via Docker Compose
-- make test   → pytest (unit + integration)
+- make test   → pytest (unit + integration; precisa do Docker aberto)
+- make test-unit → só os unitários, sem Docker
+- make migrate → aplica as migrations; make migration m="..." cria uma nova
 - make lint   → ruff + mypy (api), eslint + tsc (web)
 - make evals  → roda evals/ contra o agente (sob demanda, nunca no push)
 
