@@ -77,8 +77,9 @@ modelos da cadeia precisam fazer tool-calling bem, o que os evals verificam.
   no lifespan do FastAPI).
 - A implementação é escolhida por variável de ambiente
   (`QUEUE_BACKEND=arq|inprocess`).
-- Em produção, o Redis (Upstash) serve só para rate limit e chaves de
-  idempotência.
+- A idempotência fica no Postgres (`UNIQUE` em `messages` e a coluna
+  `processed_at`), nas duas implementações.
+- Em produção, o Redis (Upstash) serve só para rate limit.
 
 **Por quê:** o Render não oferece background worker gratuito, e o arq consulta
 o Redis em loop (a cada 0,5 s ≈ 5 milhões de comandos/mês), muito acima dos
@@ -94,6 +95,11 @@ sendo aprendido localmente e a produção fica em R$ 0.
 processo reiniciar. Isso é aceitável numa demo e fica documentado. A
 idempotência (chave por id da mensagem do canal) vale nas duas
 implementações. Os testes cobrem a interface com as duas implementações.
+
+O arq está em modo de manutenção desde antes da adoção (última versão em abril
+de 2026). Fica porque é pequeno, async e só roda localmente; o resto do código
+conhece apenas `TaskQueue`, então trocá-lo mexe em `app/queue/arq.py` e no
+worker.
 
 ### 3. Chat web: POST 202 + polling
 
@@ -228,7 +234,7 @@ rodada relevante.
 - **API e worker em processo:** web service gratuito do Render (ou Koyeb).
 - **Banco:** Neon (pgvector incluído; a computação suspende e acorda na
   conexão).
-- **Rate limit e idempotência:** Upstash Redis.
+- **Rate limit:** Upstash Redis.
 - **Landing e painel:** Vercel.
 - **Observabilidade:** Logfire (tokens e latência por conversa).
 

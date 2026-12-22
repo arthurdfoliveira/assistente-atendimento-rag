@@ -10,14 +10,14 @@ arquitetura não depende do nicho: para atender uma barbearia, uma clínica ou u
 loja, a meta é trocar só os documentos e a configuração, sem mexer no código.
 
 > **Em desenvolvimento.** Hoje o bot recebe mensagens do Telegram e responde em
-> eco. O que falta está no [roadmap](#roadmap).
+> eco, passando por uma fila e guardando a conversa no banco. O que falta está no [roadmap](#roadmap).
 
 ## Stack
 
 | Camada | Hoje | Planejado |
 | --- | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic | PydanticAI (agente) |
-| Dados | Postgres com pgvector, SQLAlchemy e Alembic (schema pronto, ainda sem uso pela API) | Busca híbrida, fila com Redis e arq |
+| Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq | Busca híbrida |
 | Canais | Telegram | Chat web e WhatsApp (número de teste) |
 | Web | | React, TypeScript, Vite |
 | Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions | Evals sob demanda |
@@ -36,7 +36,7 @@ make dev
 ```
 
 O `make dev` cria o `.env` a partir do `.env.example` e sobe o Postgres, o
-Redis e a API, já com as migrations aplicadas. Para conferir:
+Redis, a API e o worker, já com as migrations aplicadas. Para conferir:
 
 ```bash
 curl localhost:8000/health
@@ -69,7 +69,7 @@ curl localhost:8000/health
 - [x] API, Docker Compose e CI
 - [x] Webhook do Telegram com validação de origem
 - [x] Banco de dados e migrations
-- [ ] Fila de mensagens com idempotência
+- [x] Fila de mensagens com idempotência
 - [ ] Ingestão de documentos e busca híbrida
 - [ ] Agente que responde citando a fonte
 - [ ] Agendamento e repasse para humano

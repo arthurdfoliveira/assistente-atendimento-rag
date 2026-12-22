@@ -94,10 +94,43 @@ cada sessão.
 
 ### Pendências
 
-- [ ] **Próxima: sessão 3 (Dia 3),** fila com Redis e arq, e idempotência.
 - [ ] Limite de vagas (reservas ≤ capacidade): sessão 7, com transação e lock.
 - [ ] Índices de busca (vetor e texto): sessão 5.
 - [ ] Opcional: diminuir o barulho do healthcheck no log.
+
+---
+
+## Sessão 3 (Dia 3): 2026-12-22 (concluída)
+
+### Feito
+
+- **Fila** com a interface `TaskQueue` e duas versões: arq + Redis (local) e
+  tarefas dentro da API (`QUEUE_BACKEND=inprocess`, para produção).
+- **Worker** em `app/worker.py`, com serviço próprio no Compose e até 3
+  tentativas por mensagem.
+- **Conversas salvas no banco**, com idempotência: a mensagem entregue duas
+  vezes, mesmo ao mesmo tempo, é respondida uma vez.
+- **Segunda migration:** coluna `messages.processed_at`.
+
+### Decisões e aprendizados
+
+- **Guardar e responder são transações separadas.** Só ignorar mensagem repetida
+  deixaria o cliente sem resposta se o worker caísse entre as duas etapas.
+- **Trava na conversa com `FOR NO KEY UPDATE`:** um processamento por vez em cada
+  chat, sem impedir que mensagens novas sejam salvas enquanto o bot responde. O
+  `FOR UPDATE` comum as bloquearia, por causa da chave estrangeira.
+- **Caso aceito:** se o processo cair entre o envio e o commit, o cliente recebe
+  a resposta duas vezes.
+- **Redis fora do ar = 503 de propósito:** o canal guarda a mensagem e reenvia.
+- **Privacidade no log:** o arq e os erros do SQLAlchemy imprimiam o texto das
+  mensagens. Agora o log só mostra o id.
+- **Fila em JSON, não em pickle** (padrão do arq): pickle executa código ao ser
+  lido.
+
+### Pendências
+
+- [ ] **Próxima: sessão 4 (Dia 4),** seed da academia e ingestão de documentos.
+- [ ] O negócio é criado sozinho a partir de `TENANT_SLUG`; o seed vai preenchê-lo.
 
 ---
 
@@ -223,8 +256,8 @@ Se der certo, aparece `Webhook registrado: https://.../webhooks/telegram`.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 3 do docs/plano.md:
-fila e idempotência. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 4 do docs/plano.md:
+seed e ingestão de documentos. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

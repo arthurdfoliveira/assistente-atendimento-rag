@@ -65,7 +65,7 @@ O projeto inteiro custa R$ 0: só planos gratuitos, inclusive o LLM. Os limites 
 | LLM | Cadeia de modelos gratuitos com tool-calling (`FallbackModel` do PydanticAI), definida por variável de ambiente: Gemini Flash-Lite, Groq, OpenRouter `:free` | Grátis |
 | Embeddings | fastembed (roda local na CPU) com `paraphrase-multilingual-MiniLM-L12-v2` (384 dimensões) | Grátis |
 | Banco | PostgreSQL + pgvector (Docker local; Neon em produção) | Plano gratuito |
-| Fila | Redis + arq no Docker local; em produção, worker dentro do processo da API. Upstash só para rate limit e idempotência | Plano gratuito |
+| Fila | Redis + arq no Docker local; em produção, worker dentro do processo da API. Upstash só para rate limit | Plano gratuito |
 | Painel | React, TypeScript, Vite, Tailwind | Grátis |
 | Hospedagem | Vercel (landing e painel, com rewrite de `/api` para a API) e Render ou Koyeb (API com worker em processo) | Plano gratuito; a API pode "dormir" e demorar no primeiro acesso. Render não tem worker gratuito e o arq estouraria a cota do Upstash: ver ADR 001 |
 | Canais | Bot do Telegram e número de teste da WhatsApp Cloud API | Grátis |
