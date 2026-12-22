@@ -1,0 +1,87 @@
+# Assistente de atendimento com RAG
+
+[![CI](https://github.com/arthurdfoliveira/assistente-atendimento-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/arthurdfoliveira/assistente-atendimento-rag/actions/workflows/ci.yml)
+
+Assistente de atendimento por chat que responde com base nos documentos do
+negócio, agenda horários e passa a conversa para um humano quando precisa.
+
+O caso de demonstração é a **Academia Pulso**, uma academia fictícia. A
+arquitetura não depende do nicho: para atender uma barbearia, uma clínica ou uma
+loja, a meta é trocar só os documentos e a configuração, sem mexer no código.
+
+> **Em desenvolvimento.** Hoje o bot recebe mensagens do Telegram e responde em
+> eco. O que falta está no [roadmap](#roadmap).
+
+## Stack
+
+| Camada | Hoje | Planejado |
+| --- | --- | --- |
+| API | Python 3.12, FastAPI, Pydantic | PydanticAI (agente) |
+| Dados | Postgres com pgvector e Redis no Compose, ainda sem uso pela API | SQLAlchemy, Alembic, busca híbrida, fila com arq |
+| Canais | Telegram | Chat web e WhatsApp (número de teste) |
+| Web | | React, TypeScript, Vite |
+| Qualidade | pytest, ruff, mypy strict, GitHub Actions | testcontainers, evals sob demanda |
+
+O projeto usa só planos gratuitos. As decisões e os motivos estão no
+[ADR 001](docs/adr/001-arquitetura.md).
+
+## Como rodar
+
+Você precisa de Docker, [uv](https://docs.astral.sh/uv/) e Make.
+
+```bash
+git clone https://github.com/arthurdfoliveira/assistente-atendimento-rag.git
+cd assistente-atendimento-rag
+make dev
+```
+
+O `make dev` cria o `.env` a partir do `.env.example` e sobe a API, o Postgres e
+o Redis. Para conferir:
+
+```bash
+curl localhost:8000/health
+```
+
+### Conectar um bot do Telegram
+
+1. Crie um bot no [@BotFather](https://t.me/BotFather) e preencha
+   `TELEGRAM_BOT_TOKEN` e `TELEGRAM_WEBHOOK_SECRET` no `.env`.
+2. Reinicie o `make dev`, para o container ler o `.env`.
+3. Em outro terminal, exponha a API com
+   `cloudflared tunnel --url http://localhost:8000`.
+4. Registre o webhook com a URL que o túnel mostrar:
+   `make telegram-webhook URL=https://xxxx.trycloudflare.com`.
+
+## Comandos
+
+| Comando | O que faz |
+| --- | --- |
+| `make dev` | Sobe a stack no Docker Compose |
+| `make down` | Derruba a stack e mantém os dados |
+| `make test` | Roda os testes |
+| `make lint` | Checa formatação, erros e tipos |
+| `make fmt` | Formata o código |
+
+## Roadmap
+
+- [x] API, Docker Compose e CI
+- [x] Webhook do Telegram com validação de origem
+- [ ] Banco de dados e migrations
+- [ ] Fila de mensagens com idempotência
+- [ ] Ingestão de documentos e busca híbrida
+- [ ] Agente que responde citando a fonte
+- [ ] Agendamento e repasse para humano
+- [ ] Painel do atendente
+- [ ] Chat web e WhatsApp
+- [ ] Evals com taxa de acerto publicada aqui
+- [ ] Deploy e landing page com demonstração
+
+Fora do MVP: pagamentos, áudio, imagens, integração com Google Calendar, vários
+clientes no mesmo deploy e WhatsApp com número verificado.
+
+## Documentação
+
+- [Escopo](docs/escopo.md)
+- [Plano](docs/plano.md)
+- [Decisões de arquitetura](docs/adr/)
+- [Progresso](docs/progresso.md)
