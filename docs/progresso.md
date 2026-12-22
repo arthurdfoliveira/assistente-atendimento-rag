@@ -5,7 +5,7 @@ cada sessão.
 
 ---
 
-## Sessão 1 (Dia 1): 2026-12-14 e 2026-12-21
+## Sessão 1 (Dia 1): 2026-12-14 a 2026-12-22 (concluída)
 
 ### Feito
 
@@ -36,7 +36,10 @@ cada sessão.
   - `channels/base.py` (interface) e `channels/telegram.py` (adaptador);
   - `POST /webhooks/telegram`;
   - script do `setWebhook`;
-  - 24 testes.
+  - 24 testes;
+  - testado de verdade em 2026-12-22 com o `@AssistentePulso_bot`: o eco
+    chegou no Telegram.
+- **README** curto: objetivo, como rodar e roadmap.
 - **Histórico limpo:** a linha `Co-Authored-By: Claude` foi removida de todos
   os commits.
 
@@ -57,16 +60,17 @@ cada sessão.
 
 ### Pendências
 
-- [ ] **Teste real do bot no Telegram:** falta preencher o `.env` e registrar
-      o webhook. Ver "Como retomar" abaixo.
 - [ ] Opcional: diminuir o barulho do healthcheck no log (`GET /health` a
       cada 5 s). Ideia: checar rápido só enquanto a API sobe, depois a cada 30 s.
-- [ ] README curto (objetivo, como rodar, roadmap), último item do Dia 1.
+- [ ] **Próxima: sessão 2 (Dia 2),** modelos e migrations com Alembic.
 - [ ] Marca do produto: fica para a sessão 15.
 
 ---
 
 ## Como retomar (depois de reiniciar o computador)
+
+Os passos 5 a 7 (túnel e webhook) só são necessários para testar o bot no
+Telegram. Para programar e rodar testes, bastam os passos 1, 2 e 4.
 
 Tudo o que foi feito está commitado e no GitHub. Os únicos arquivos que não
 vão para o Git são o `.env` (segredos) e o `.venv`, e os dois continuam na sua
@@ -94,7 +98,8 @@ máquina.
 
 ### Passo 3: preencher o `.env` (só na primeira vez)
 
-O `.env` já existe, mas o token e o segredo estão vazios.
+**Já feito em 2026-12-22.** Pule para o passo 4, a não ser que esteja em outra
+máquina ou tenha trocado o token.
 
 1. **Token do bot.**
    - No Telegram, abra o **@BotFather** (o que tem selo azul de verificado).
@@ -175,8 +180,8 @@ Se der certo, aparece `Webhook registrado: https://.../webhooks/telegram`.
 
 ### Passo 7: testar
 
-1. Mande uma mensagem para o seu bot no Telegram. Ele deve responder com o
-   mesmo texto.
+1. Abra https://t.me/AssistentePulso_bot, toque em **Iniciar** e mande uma
+   mensagem. Ele deve responder com o mesmo texto.
 2. No terminal 1, deve aparecer `POST /webhooks/telegram ... 200 OK`.
 
 ### Passo 8: voltar a trabalhar com o Claude
@@ -184,9 +189,8 @@ Se der certo, aparece `Webhook registrado: https://.../webhooks/telegram`.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Estou retomando a sessão 1 (Dia 1):
-<diga se o teste do bot funcionou ou cole o erro>. Depois vamos fechar o
-Dia 1 (README) e seguir para o Dia 2 do docs/plano.md.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 2 do docs/plano.md:
+modelos e migrations. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado
