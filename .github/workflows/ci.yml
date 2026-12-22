@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   api:
-    name: API (lint e testes)
+    name: API (lint e testes unitários)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,8 +45,29 @@ jobs:
       - name: Lint (ruff + mypy)
         run: make lint
 
-      - name: Testes
-        run: make test
+      - name: Testes unitários
+        run: make test-unit
+
+  integration:
+    name: API (testes de integração)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Instalar uv (com cache pelo uv.lock)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+
+      - name: Instalar dependências
+        working-directory: apps/api
+        run: uv sync --locked
+
+      # O runner já tem Docker: o testcontainers sobe o Postgres sozinho
+      - name: Testes de integração
+        run: make test-integration
 
   docker:
     name: Build da imagem da API
