@@ -62,6 +62,9 @@ class Message(IdMixin, TenantMixin, Base):
     content: Mapped[str] = mapped_column(Text)
     # Qual LLM da cadeia respondeu (ADR 001, decisão 1)
     model: Mapped[str | None] = mapped_column(String(100))
+    # Só para mensagens do cliente: quando o bot terminou de tratá-la. Vazio quer
+    # dizer que o worker caiu no meio, e uma nova tentativa ainda deve responder.
+    processed_at: Mapped[datetime | None]
     # now() devolve o início da transação, igual para todas as mensagens gravadas
     # nela. clock_timestamp() é a hora real e preserva a ordem da conversa.
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
