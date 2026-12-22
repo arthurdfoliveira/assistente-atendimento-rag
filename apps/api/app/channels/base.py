@@ -23,6 +23,11 @@ class IncomingMessage(BaseModel):
     sender_name: str | None
     text: str
 
+    @property
+    def key(self) -> str:
+        """Identifica a mensagem na fila e nos logs, sem expor o conteúdo."""
+        return f"{self.channel}:{self.external_id}"
+
 
 class Channel(Protocol):
     name: str
