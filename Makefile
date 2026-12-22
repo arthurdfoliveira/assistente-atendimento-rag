@@ -1,15 +1,16 @@
 # Atalhos do projeto. `make help` lista os comandos.
-# test e lint rodam com uv direto na máquina (rápido, igual ao CI);
+# test e lint rodam com uv direto na máquina (rápido, igual ao CI). Os testes de
+# integração sobem um Postgres descartável, então test precisa do Docker;
 # dev sobe a stack completa no Docker Compose.
 
 API_DIR := apps/api
 UV := cd $(API_DIR) && uv run
 
 .DEFAULT_GOAL := help
-.PHONY: help env dev down logs test lint fmt telegram-webhook
+.PHONY: help env dev down logs test test-unit test-integration lint fmt migrate migration telegram-webhook
 
 help: ## Lista os comandos
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-17s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
 
 env: ## Cria o .env a partir do .env.example, se ainda não existir
 	@test -f .env || (cp .env.example .env && echo ".env criado a partir do .env.example")
@@ -23,17 +24,31 @@ down: ## Derruba a stack (os dados do banco ficam no volume)
 logs: ## Acompanha os logs da stack
 	docker compose logs -f
 
-test: ## Roda os testes (pytest)
+test: ## Roda todos os testes (precisa do Docker aberto)
 	$(UV) pytest
+
+test-unit: ## Roda só os testes unitários (sem Docker)
+	$(UV) pytest tests/unit
+
+test-integration: ## Roda só os testes com Postgres real (testcontainers)
+	$(UV) pytest tests/integration
 
 lint: ## Checa estilo, erros e tipos (ruff + mypy)
 	$(UV) ruff format --check .
 	$(UV) ruff check .
-	$(UV) mypy app tests scripts
+	$(UV) mypy app tests scripts migrations
 
 fmt: ## Formata e corrige o que der automaticamente
 	$(UV) ruff format .
 	$(UV) ruff check --fix .
+
+migrate: env ## Aplica as migrations no banco local
+	cd $(API_DIR) && uv run --env-file ../../.env alembic upgrade head
+
+migration: env ## Cria uma migration pela diferença entre modelos e banco (uso: make migration m="descrição")
+	@test -n "$(m)" || (echo 'Uso: make migration m="descrição"' && exit 1)
+	cd $(API_DIR) && uv run --env-file ../../.env alembic revision --autogenerate -m "$(m)"
+	@echo "Revise o arquivo gerado antes de aplicar: o autogenerate não enxerga tudo."
 
 telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
 	@test -n "$(URL)" || (echo "Uso: make telegram-webhook URL=https://xxxx.trycloudflare.com" && exit 1)

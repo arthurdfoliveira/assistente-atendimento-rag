@@ -23,9 +23,21 @@ services:
       retries: 10
       start_period: 5s
     depends_on:
-      postgres:
-        condition: service_healthy
+      # Só sobe depois que as migrations terminarem sem erro
+      migrate:
+        condition: service_completed_successfully
       redis:
+        condition: service_healthy
+
+  # Aplica as migrations e encerra. Fica fora da inicialização da API porque, com
+  # duas cópias da API subindo juntas, as duas tentariam migrar ao mesmo tempo.
+  migrate:
+    build: ./apps/api
+    command: alembic upgrade head
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app:app@postgres:5432/app
+    depends_on:
+      postgres:
         condition: service_healthy
 
   postgres:
