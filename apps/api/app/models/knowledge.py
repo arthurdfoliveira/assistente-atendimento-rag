@@ -1,0 +1,46 @@
+"""Base de conhecimento do RAG: documentos e seus trechos."""
+
+import uuid
+from enum import StrEnum
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import CheckConstraint, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, CreatedAtMixin, IdMixin, TenantMixin, text_enum
+
+# Dimensão do paraphrase-multilingual-MiniLM-L12-v2 (ADR 001, decisão 4). Trocar
+# de modelo exige migration nova e gerar todos os embeddings de novo.
+EMBEDDING_DIM = 384
+
+
+class DocumentStatus(StrEnum):
+    PENDING = "pending"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class Document(IdMixin, TenantMixin, CreatedAtMixin, Base):
+    __tablename__ = "documents"
+    # O hash identifica o conteúdo: reenviar o mesmo arquivo não duplica trechos
+    __table_args__ = (UniqueConstraint("tenant_id", "content_hash"),)
+
+    title: Mapped[str] = mapped_column(String(300))
+    filename: Mapped[str] = mapped_column(String(300))
+    content_hash: Mapped[str] = mapped_column(String(64))  # SHA-256 em hexadecimal
+    status: Mapped[DocumentStatus] = mapped_column(
+        text_enum(DocumentStatus, "status"), server_default=DocumentStatus.PENDING.value
+    )
+
+
+class Chunk(IdMixin, TenantMixin, CreatedAtMixin, Base):
+    __tablename__ = "chunks"
+    __table_args__ = (
+        UniqueConstraint("document_id", "position"),
+        CheckConstraint("position >= 0", name="position_not_negative"),
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    content: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIM))
