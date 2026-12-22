@@ -1,23 +1,19 @@
 """Webhooks dos canais.
 
-Regra do projeto: o webhook só valida e despacha, e responde rápido. Se demorar
-ou der erro, o canal reenvia a mesma mensagem.
-
-Provisório: o despacho usa BackgroundTasks do FastAPI. Na sessão 3, a fila
-(TaskQueue) entra no lugar dele, sem mudar o formato da rota.
+Regra do projeto: o webhook só valida e enfileira, e responde rápido. Quem
+processa é o worker.
 """
 
 import json
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.channels.base import Channel
 from app.channels.telegram import TelegramChannel
-from app.core.config import Settings
+from app.queue.base import QueueUnavailableError, TaskQueue
 from app.schemas.webhooks import WebhookAck
-from app.services.echo import reply_with_echo
 
 logger = logging.getLogger(__name__)
 
@@ -25,21 +21,22 @@ router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 
 def get_telegram_channel(request: Request) -> Channel:
-    settings: Settings = request.app.state.settings
-    if settings.telegram_bot_token is None or settings.telegram_webhook_secret is None:
+    channel: Channel | None = request.app.state.channels.get(TelegramChannel.name)
+    if channel is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Canal Telegram não configurado")
-    return TelegramChannel(
-        bot_token=settings.telegram_bot_token,
-        webhook_secret=settings.telegram_webhook_secret,
-        http=request.app.state.http,
-    )
+    return channel
+
+
+def get_queue(request: Request) -> TaskQueue:
+    queue: TaskQueue = request.app.state.queue
+    return queue
 
 
 @router.post("/telegram", response_model=WebhookAck)
 async def telegram_webhook(
     request: Request,
-    background: BackgroundTasks,
     channel: Annotated[Channel, Depends(get_telegram_channel)],
+    queue: Annotated[TaskQueue, Depends(get_queue)],
 ) -> WebhookAck:
     body = await request.body()
     if not channel.verify(request.headers, body):
@@ -50,12 +47,19 @@ async def telegram_webhook(
     try:
         payload = json.loads(body)
     except ValueError:
-        logger.warning("webhook com corpo que não é JSON", extra={"channel": channel.name})
+        logger.warning("webhook com corpo que não é JSON: %s", channel.name)
         return WebhookAck(status="ignored")
 
     message = channel.parse(payload) if isinstance(payload, dict) else None
     if message is None:
         return WebhookAck(status="ignored")
 
-    background.add_task(reply_with_echo, channel, message)
+    try:
+        await queue.enqueue(message)
+    except QueueUnavailableError:
+        # Aqui o erro é de propósito: o canal guarda a mensagem e reenvia depois
+        logger.exception("fila indisponível: %s", message.key)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Tente de novo em instantes"
+        ) from None
     return WebhookAck(status="accepted")

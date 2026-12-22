@@ -1,4 +1,5 @@
 import json
+import logging
 from typing import Any
 
 import httpx2
@@ -6,6 +7,7 @@ import pytest
 from pydantic import SecretStr
 
 from app.channels.telegram import SECRET_HEADER, TelegramChannel, TelegramError
+from app.core.logging import configure_logging
 
 TOKEN = "123456:TOKEN-DE-TESTE"
 SECRET = "segredo-de-teste"
@@ -88,6 +90,15 @@ async def test_send_text_chama_send_message() -> None:
     assert requests[0].method == "POST"
     assert requests[0].url.path == f"/bot{TOKEN}/sendMessage"
     assert json.loads(requests[0].content) == {"chat_id": "987654321", "text": "olá"}
+
+
+async def test_token_nao_aparece_nos_logs(caplog: pytest.LogCaptureFixture) -> None:
+    configure_logging()
+    caplog.set_level(logging.DEBUG)
+
+    await make_channel().send_text("987654321", "olá")
+
+    assert TOKEN not in caplog.text
 
 
 async def test_send_text_erro_nao_vaza_token() -> None:

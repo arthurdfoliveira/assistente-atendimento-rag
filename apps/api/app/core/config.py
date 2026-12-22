@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     queue_backend: Literal["arq", "inprocess"] = "arq"
 
+    # Qual negócio este deploy atende
+    tenant_slug: str = "default"
+
     # Canais: opcionais até o canal ser implementado
     telegram_bot_token: SecretStr | None = None
     telegram_webhook_secret: SecretStr | None = None

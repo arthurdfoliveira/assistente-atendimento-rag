@@ -1,0 +1,94 @@
+import uuid
+
+from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.channels.base import IncomingMessage
+from app.models import Conversation, ConversationStatus, Message, MessageRole
+
+
+async def get_or_create_open(
+    session: AsyncSession, tenant_id: uuid.UUID, incoming: IncomingMessage
+) -> Conversation:
+    """A conversa aberta deste chat, criada se não existir."""
+    await session.execute(
+        insert(Conversation)
+        .values(
+            tenant_id=tenant_id,
+            channel=incoming.channel,
+            external_chat_id=incoming.chat_id,
+            customer_name=incoming.sender_name,
+        )
+        .on_conflict_do_nothing(
+            index_elements=["tenant_id", "channel", "external_chat_id"],
+            # Precisa repetir a condição do índice parcial uq_conversations_open_chat
+            index_where=text("status <> 'closed'"),
+        )
+    )
+    query = select(Conversation).where(
+        Conversation.tenant_id == tenant_id,
+        Conversation.channel == incoming.channel,
+        Conversation.external_chat_id == incoming.chat_id,
+        Conversation.status != ConversationStatus.CLOSED,
+    )
+    return (await session.scalars(query)).one()
+
+
+async def lock(session: AsyncSession, conversation_id: uuid.UUID) -> Conversation:
+    """Trava a conversa até o fim da transação: um processamento por vez.
+
+    key_share=True usa a trava que ainda deixa gravar mensagens novas nesta
+    conversa. Com a trava comum, elas só seriam salvas depois da resposta.
+    """
+    query = (
+        select(Conversation)
+        .where(Conversation.id == conversation_id)
+        .with_for_update(key_share=True)
+    )
+    return (await session.scalars(query)).one()
+
+
+async def find_incoming(
+    session: AsyncSession, tenant_id: uuid.UUID, incoming: IncomingMessage
+) -> Message | None:
+    query = select(Message).where(
+        Message.tenant_id == tenant_id,
+        Message.channel == incoming.channel,
+        Message.external_id == incoming.external_id,
+    )
+    return (await session.scalars(query)).one_or_none()
+
+
+async def add_incoming(
+    session: AsyncSession, conversation: Conversation, incoming: IncomingMessage
+) -> None:
+    """Grava a mensagem do cliente. Se ela já existir, não faz nada."""
+    await session.execute(
+        insert(Message)
+        .values(
+            tenant_id=conversation.tenant_id,
+            conversation_id=conversation.id,
+            channel=incoming.channel,
+            external_id=incoming.external_id,
+            role=MessageRole.CUSTOMER,
+            content=incoming.text,
+        )
+        .on_conflict_do_nothing(index_elements=["tenant_id", "channel", "external_id"])
+    )
+
+
+def add_reply(session: AsyncSession, conversation: Conversation, content: str) -> None:
+    session.add(
+        Message(
+            tenant_id=conversation.tenant_id,
+            conversation_id=conversation.id,
+            channel=conversation.channel,
+            role=MessageRole.BOT,
+            content=content,
+        )
+    )
+
+
+async def mark_processed(session: AsyncSession, message: Message) -> None:
+    message.processed_at = await session.scalar(select(func.clock_timestamp()))

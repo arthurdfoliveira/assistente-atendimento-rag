@@ -11,6 +11,7 @@ import httpx2
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from app.bootstrap import build_channels, open_queue
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.routers import webhooks
@@ -23,11 +24,15 @@ class HealthResponse(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings: Settings = app.state.settings
     # Um cliente HTTP para o app inteiro: reaproveita conexões em vez de abrir
     # uma por requisição, e é fechado direito quando o servidor para.
     async with httpx2.AsyncClient(timeout=10) as http:
-        app.state.http = http
-        yield
+        channels = build_channels(settings, http)
+        async with open_queue(settings, channels) as queue:
+            app.state.channels = channels
+            app.state.queue = queue
+            yield
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
