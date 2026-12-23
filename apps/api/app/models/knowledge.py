@@ -4,7 +4,8 @@ import uuid
 from enum import StrEnum
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, Computed, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CreatedAtMixin, IdMixin, TenantMixin, text_enum
@@ -12,6 +13,9 @@ from app.models.base import Base, CreatedAtMixin, IdMixin, TenantMixin, text_enu
 # Dimensão do paraphrase-multilingual-MiniLM-L12-v2 (ADR 001, decisão 4). Trocar
 # de modelo exige migration nova e gerar todos os embeddings de novo.
 EMBEDDING_DIM = 384
+
+# Configuração de busca criada na migration: português, ignorando acentos
+SEARCH_CONFIG = "portuguese_unaccent"
 
 
 class DocumentStatus(StrEnum):
@@ -38,9 +42,17 @@ class Chunk(IdMixin, TenantMixin, CreatedAtMixin, Base):
     __table_args__ = (
         UniqueConstraint("document_id", "position"),
         CheckConstraint("position >= 0", name="position_not_negative"),
+        Index(None, "search_words", postgresql_using="gin"),
     )
 
     document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
     position: Mapped[int]
     content: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIM))
+    # As palavras do trecho, reduzidas ao radical. O próprio Postgres calcula, então
+    # nunca fica diferente do conteúdo. Só serve para o WHERE: não é carregada.
+    search_words: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed(f"to_tsvector('{SEARCH_CONFIG}'::regconfig, content)", persisted=True),
+        deferred=True,
+    )
