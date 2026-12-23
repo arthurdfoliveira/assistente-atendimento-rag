@@ -132,9 +132,26 @@ no fastembed para Python e é leve o bastante para uma instância gratuita
 dimensões e ~2 GB, que não cabe na hospedagem gratuita; embeddings por API
 paga, que violam o custo R$ 0.
 
-**Consequências:** a dimensão 384 fica fixa na migration, e trocar de modelo
-exige uma nova migration e uma reindexação. A memória do processo deve ser
-medida na sessão 4.
+**Consequências:** a dimensão 384 fica fixa na migration. Trocar por outro
+modelo de 384 dimensões só exige rodar o seed de novo, porque o nome do modelo
+faz parte da impressão digital de cada documento; outra dimensão exige também uma
+migration.
+
+**Revisão na sessão 4 (2026-12-23):** medimos antes de adotar.
+
+| Modelo | Memória do processo | 1º lugar | Entre os 3 primeiros |
+| --- | --- | --- | --- |
+| MiniLM original | 676 MB | 15/20 | 18/20 |
+| MiniLM compactado (int8) | 525 MB | 15/20 | 18/20 |
+| multilingual-e5-small (int8) | 525 MB | 12/20 | 17/20 |
+
+- Usamos a **versão compactada** (`Xenova/paraphrase-multilingual-MiniLM-L12-v2`,
+  130 MB em disco): mesmo acerto, menos memória. A amostra é pequena.
+- O modelo lê só **128 tokens** e ignora o resto sem avisar. A divisão em trechos
+  respeita esse limite, medido com o tokenizador do próprio modelo.
+- **Risco aberto:** nem a versão compactada cabe com folga em 512 MB junto com a
+  API. Decidir antes da sessão 14 entre reduzir a memória e usar uma hospedagem
+  gratuita com mais RAM. O código só conhece a interface `Embedder`.
 
 ### 5. Configuração do negócio: YAML no seed, carregado no banco
 
@@ -260,5 +277,6 @@ limites devem ser reconferidos na sessão 14.
 ## Verificações pendentes
 
 - Cotas atuais dos provedores de LLM: ao criar as contas.
-- Memória do fastembed com o modelo escolhido: sessão 4.
+- Memória do modelo de embedding na hospedagem (medida na sessão 4: ~525 MB):
+  decidir antes da sessão 14.
 - Limites de Render/Koyeb, Neon, Upstash e Vercel: sessão 14.

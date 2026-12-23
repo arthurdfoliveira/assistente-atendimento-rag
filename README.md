@@ -17,7 +17,7 @@ loja, a meta é trocar só os documentos e a configuração, sem mexer no códig
 | Camada | Hoje | Planejado |
 | --- | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic | PydanticAI (agente) |
-| Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq | Busca híbrida |
+| Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed | Busca híbrida |
 | Canais | Telegram | Chat web e WhatsApp (número de teste) |
 | Web | | React, TypeScript, Vite |
 | Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions | Evals sob demanda |
@@ -42,6 +42,18 @@ Redis, a API e o worker, já com as migrations aplicadas. Para conferir:
 curl localhost:8000/health
 ```
 
+Com a stack no ar, carregue o negócio de demonstração:
+
+```bash
+make seed
+```
+
+### Usar em outro nicho
+
+Copie `seed/academia` para, por exemplo, `seed/barbearia`, troque o
+`negocio.yaml` e os documentos e rode `make seed NICHO=barbearia`. O arquivo é
+validado, e um erro é apontado antes de mudar o banco.
+
 ### Conectar um bot do Telegram
 
 1. Crie um bot no [@BotFather](https://t.me/BotFather) e preencha
@@ -61,6 +73,7 @@ curl localhost:8000/health
 | `make test` | Roda todos os testes (precisa do Docker aberto) |
 | `make test-unit` | Roda só os testes unitários |
 | `make migrate` | Aplica as migrations |
+| `make seed` | Carrega o negócio e os documentos de `seed/academia` |
 | `make lint` | Checa formatação, erros e tipos |
 | `make fmt` | Formata o código |
 
@@ -70,7 +83,8 @@ curl localhost:8000/health
 - [x] Webhook do Telegram com validação de origem
 - [x] Banco de dados e migrations
 - [x] Fila de mensagens com idempotência
-- [ ] Ingestão de documentos e busca híbrida
+- [x] Ingestão de documentos (PDF e Markdown) com embeddings locais
+- [ ] Busca híbrida
 - [ ] Agente que responde citando a fonte
 - [ ] Agendamento e repasse para humano
 - [ ] Painel do atendente

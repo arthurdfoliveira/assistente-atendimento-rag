@@ -129,8 +129,39 @@ cada sessão.
 
 ### Pendências
 
-- [ ] **Próxima: sessão 4 (Dia 4),** seed da academia e ingestão de documentos.
-- [ ] O negócio é criado sozinho a partir de `TENANT_SLUG`; o seed vai preenchê-lo.
+- Nenhuma: o seed da sessão 4 passou a preencher o negócio de `TENANT_SLUG`.
+
+---
+
+## Sessão 4 (Dia 4): 2026-12-23 (concluída)
+
+### Feito
+
+- **Conteúdo da academia** em `seed/academia/`: oito documentos e o
+  `negocio.yaml` (tom, horários do atendimento humano, turmas e personais).
+- **Ingestão** em `app/rag/`: extrai PDF ou Markdown, divide em trechos e gera
+  embeddings locais. `make seed` carrega tudo e pode rodar várias vezes.
+- **40 perguntas dos evals** em `evals/perguntas.yaml`, com ação, fonte e textos
+  esperados. Um teste confere se os valores existem nos documentos.
+- **Eco confirmado** no Telegram passando pela fila e pelo banco.
+
+### Decisões e aprendizados
+
+- **Upload pela web adiado para a sessão 9:** sem login, quem achasse o endereço
+  do túnel poderia pôr documentos falsos no bot.
+- **O modelo de embedding ignora o que passa de 128 tokens.** Por isso a divisão
+  mede com o tokenizador dele, e cada trecho leva o caminho dos títulos.
+- **Modelo compactado:** mesmo acerto do original e 150 MB a menos (ADR 001).
+- **YAML lê 18:00 sem aspas como 1080.** A configuração recusa e explica.
+- **Busca só por significado,** nas 25 perguntas com resposta em documento: fonte
+  certa em 1º lugar em 21, entre as 3 primeiras em 22, entre as 5 em 23. Falhou
+  em "Aceita pix?", que a busca por palavras da sessão 5 deve resolver.
+
+### Pendências
+
+- [ ] **Próxima: sessão 5 (Dia 5),** busca híbrida.
+- [ ] Arthur revisar o conteúdo de `seed/academia/`.
+- [ ] Memória do modelo na hospedagem gratuita: decidir antes da sessão 14.
 
 ---
 
@@ -259,8 +290,8 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 4 do docs/plano.md:
-seed e ingestão de documentos. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 5 do docs/plano.md:
+busca híbrida. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado
