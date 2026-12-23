@@ -245,6 +245,9 @@ vale mais.
 
 Se der certo, aparece `Webhook registrado: https://.../webhooks/telegram`.
 
+Um túnel novo pode levar alguns minutos para o Telegram encontrar. O comando
+insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
+
 ### Passo 7: testar
 
 1. Abra https://t.me/AssistentePulso_bot, toque em **Iniciar** e mande uma
@@ -267,6 +270,7 @@ seed e ingestão de documentos. Proponha o plano do dia antes de implementar.
 | `docker: command not found` | Docker Desktop fechado ou sem integração com o WSL | Abrir o Docker Desktop. Se persistir: Settings → Resources → WSL integration → ativar Ubuntu → Apply & restart |
 | `Erro: preencha TELEGRAM_BOT_TOKEN...` | `.env` vazio ou não salvo | Refazer o passo 3 |
 | `Erro do Telegram: Unauthorized` ou `Not Found` | Token errado ou incompleto | Copiar de novo no @BotFather (`/mybots` → API Token) |
+| `Failed to resolve host` depois de vários minutos | O Cloudflare não publicou o endereço do túnel | Ctrl+C no terminal do túnel, abrir de novo e registrar a URL nova |
 | Bot não responde | `make dev` iniciado antes de preencher o `.env` | Ctrl+C no terminal 1 e rodar `make dev` de novo |
 | Bot não responde e não aparece `POST /webhooks/telegram` | Túnel reiniciou (URL nova) | Refazer os passos 5 e 6 |
 | `POST /webhooks/telegram ... 401` | Segredo no `.env` diferente do registrado | Rodar o passo 6 de novo depois do `make dev` |
