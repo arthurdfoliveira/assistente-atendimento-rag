@@ -154,13 +154,15 @@ cada sessão.
 - **Modelo compactado:** mesmo acerto do original e 150 MB a menos (ADR 001).
 - **YAML lê 18:00 sem aspas como 1080.** A configuração recusa e explica.
 - **Busca só por significado,** nas 25 perguntas com resposta em documento: fonte
-  certa em 1º lugar em 21, entre as 3 primeiras em 22, entre as 5 em 23. Falhou
+  certa em 1º lugar em 22, entre as 3 primeiras em 22, entre as 5 em 24 (já com
+  o conteúdo revisado). Falhou
   em "Aceita pix?", que a busca por palavras da sessão 5 deve resolver.
 
 ### Pendências
 
 - [ ] **Próxima: sessão 5 (Dia 5),** busca híbrida.
-- [ ] Arthur revisar o conteúdo de `seed/academia/`.
+- [x] Conteúdo de `seed/academia/` revisado: horários, convidados por plano, dois
+      personais novos e aula de hyrox.
 - [ ] Memória do modelo na hospedagem gratuita: decidir antes da sessão 14.
 
 ---
