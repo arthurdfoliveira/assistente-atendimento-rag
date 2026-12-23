@@ -147,7 +147,7 @@ São cerca de 16 sessões de trabalho, não necessariamente em dias seguidos: "D
 | 2 | Modelos e migrations (tenants, configuração do negócio, documentos, chunks, conversas, mensagens, recursos, horários, agendamentos) | Alembic, testcontainers |
 | 3 | Fila: interface TaskQueue (arq local, em processo em produção), webhook enfileira, worker responde; idempotência por id da mensagem | Redis + arq, webhooks |
 | 4 | Seed da academia (documentos + configuração) e rascunho das 40 perguntas de eval; ingestão por comando (`make seed`) de PDF/Markdown, chunking, embeddings no pgvector | Embeddings, pgvector |
-| 5 | Busca híbrida (índices em uma segunda migration) e testes de qualidade da busca | Busca híbrida, RRF |
+| 5 | Busca híbrida (busca por palavras em nova migration, sem índice vetorial: ADR 001) e medição da busca | Busca híbrida, RRF |
 | 6 | Agente PydanticAI com tool de busca e resposta citando a fonte; primeira rodada manual dos evals | RAG com agente |
 | 7 | Tools de agendamento genérico (listar horários de um recurso, criar e confirmar) | Tool-calling com estado |
 | 8 | Handoff humano, limite de escopo, defesa contra prompt injection, fallback quando a cota do LLM acaba | Segurança de LLM |

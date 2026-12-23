@@ -153,6 +153,20 @@ migration.
   API. Decidir antes da sessão 14 entre reduzir a memória e usar uma hospedagem
   gratuita com mais RAM. O código só conhece a interface `Embedder`.
 
+**Busca, na sessão 5 (2026-12-23):**
+
+- **RRF com peso 2 para o significado e 1 para as palavras,** 20 candidatos de
+  cada lado e 8 trechos entregues ao agente. A busca por palavras ignora acentos
+  (`unaccent`) e aceita qualquer palavra da pergunta, não todas.
+- **Sem índice vetorial (HNSW).** Com menos de cem trechos, comparar com todos é
+  instantâneo e exato; o HNSW é aproximado e só compensa com dezenas de milhares.
+- **Sem corte por distância para o "não sei".** Perguntas sem resposta às vezes
+  ficam mais perto dos documentos (0,34) do que perguntas com resposta (0,70). O
+  agente decide lendo os trechos.
+- **Dois conjuntos de medição** (`make eval-busca`): `perguntas.yaml`, usado para
+  escolher os pesos, e `busca.yaml`, escrito depois, para não medir a busca com as
+  perguntas que a calibraram.
+
 ### 5. Configuração do negócio: YAML no seed, carregado no banco
 
 **Decisão:** `seed/<nicho>/negocio.yaml` guarda o nome do negócio, o tom, o

@@ -160,10 +160,43 @@ cada sessão.
 
 ### Pendências
 
-- [ ] **Próxima: sessão 5 (Dia 5),** busca híbrida.
 - [x] Conteúdo de `seed/academia/` revisado: horários, convidados por plano, dois
       personais novos e aula de hyrox.
 - [ ] Memória do modelo na hospedagem gratuita: decidir antes da sessão 14.
+
+---
+
+## Sessão 5 (Dia 5): 2026-12-23 (concluída)
+
+### Feito
+
+- **Busca híbrida** em `app/rag/search.py`: por significado (pgvector) e por
+  palavras (Postgres, ignorando acentos), combinadas por RRF.
+- **Terceira migration:** coluna `chunks.search_words`, calculada pelo Postgres.
+- **`make busca Q="..."`** mostra o que a busca encontra; **`make eval-busca`** mede
+  a qualidade sem LLM.
+
+### Resultado
+
+| Conjunto | 1º lugar | Top 3 | Top 5 | Top 8 |
+| --- | --- | --- | --- | --- |
+| `perguntas.yaml` (usado na calibração) | 25/25 | 25/25 | 25/25 | 25/25 |
+| `busca.yaml` (perguntas novas) | 12/20 | 18/20 | 18/20 | 20/20 |
+
+### Decisões e aprendizados
+
+- **Medir com perguntas novas mudou a conclusão.** No conjunto de calibração a
+  busca parecia perfeita. No novo, duas respostas estavam na 6ª posição, e por isso
+  o agente recebe 8 trechos em vez de 5.
+- **O documento deve usar as palavras do cliente.** "Cadeira de rodas" não estava
+  escrito em lugar nenhum; acrescentar a expressão resolveu a única falha.
+- **A distância não diz se há resposta:** quem decide "não sei" é o agente.
+- **Sem índice vetorial:** neste volume, só trocaria acerto por nada (ADR 001).
+
+### Pendências
+
+- [ ] **Próxima: sessão 6 (Dia 6),** agente com PydanticAI.
+- [ ] Antes dela, criar as contas gratuitas de LLM, sem cartão.
 
 ---
 
@@ -292,8 +325,8 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 5 do docs/plano.md:
-busca híbrida. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 6 do docs/plano.md:
+agente que responde citando a fonte. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

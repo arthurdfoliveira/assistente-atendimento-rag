@@ -12,6 +12,7 @@
 - make test-unit → só os unitários, sem Docker
 - make migrate → aplica as migrations; make migration m="..." cria uma nova
 - make seed   → carrega seed/academia no banco (NICHO=<pasta> para outro)
+- make busca Q="..." → trechos encontrados; make eval-busca → mede a busca (sem LLM)
 - make lint   → ruff + mypy (api), eslint + tsc (web)
 - make evals  → roda evals/ contra o agente (sob demanda, nunca no push)
 

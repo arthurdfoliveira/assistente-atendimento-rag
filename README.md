@@ -17,7 +17,7 @@ loja, a meta é trocar só os documentos e a configuração, sem mexer no códig
 | Camada | Hoje | Planejado |
 | --- | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic | PydanticAI (agente) |
-| Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed | Busca híbrida |
+| Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
 | Canais | Telegram | Chat web e WhatsApp (número de teste) |
 | Web | | React, TypeScript, Vite |
 | Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions | Evals sob demanda |
@@ -74,6 +74,8 @@ validado, e um erro é apontado antes de mudar o banco.
 | `make test-unit` | Roda só os testes unitários |
 | `make migrate` | Aplica as migrations |
 | `make seed` | Carrega o negócio e os documentos de `seed/academia` |
+| `make busca Q="tem estacionamento?"` | Mostra os trechos que a busca encontra |
+| `make eval-busca` | Mede a busca, sem gastar LLM |
 | `make lint` | Checa formatação, erros e tipos |
 | `make fmt` | Formata o código |
 
@@ -84,7 +86,7 @@ validado, e um erro é apontado antes de mudar o banco.
 - [x] Banco de dados e migrations
 - [x] Fila de mensagens com idempotência
 - [x] Ingestão de documentos (PDF e Markdown) com embeddings locais
-- [ ] Busca híbrida
+- [x] Busca híbrida (significado e palavras), com medição sem LLM
 - [ ] Agente que responde citando a fonte
 - [ ] Agendamento e repasse para humano
 - [ ] Painel do atendente
