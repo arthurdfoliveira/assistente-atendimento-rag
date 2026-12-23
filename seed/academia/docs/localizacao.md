@@ -22,4 +22,4 @@ O bicicletário fica na entrada, é gratuito e tem câmera. Traga seu próprio c
 
 ## Acessibilidade
 
-A entrada tem rampa, e há elevador e banheiro adaptado.
+O espaço é acessível para quem usa cadeira de rodas. A entrada tem rampa, e há elevador e banheiro adaptado.
