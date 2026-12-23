@@ -8,7 +8,7 @@ UV := cd $(API_DIR) && uv run
 NICHO ?= academia
 
 .DEFAULT_GOAL := help
-.PHONY: help env dev down logs test test-unit test-integration lint fmt seed migrate migration telegram-webhook
+.PHONY: help env dev down logs test test-unit test-integration lint fmt seed busca eval-busca migrate migration telegram-webhook
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -53,6 +53,13 @@ migration: env ## Cria uma migration pela diferença entre modelos e banco (uso:
 
 seed: migrate ## Carrega o negócio e os documentos no banco (uso: make seed ou make seed NICHO=academia)
 	cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.seed ../../seed/$(NICHO)
+
+busca: env ## Mostra o que a busca encontra (uso: make busca Q="tem estacionamento?")
+	@test -n "$(Q)" || (echo 'Uso: make busca Q="tem estacionamento?"' && exit 1)
+	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.search "$(Q)"
+
+eval-busca: env ## Mede a busca com as perguntas dos evals (sem LLM, de graça)
+	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.eval_search ../../evals/perguntas.yaml ../../evals/busca.yaml
 
 telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
 	@test -n "$(URL)" || (echo "Uso: make telegram-webhook URL=https://xxxx.trycloudflare.com" && exit 1)

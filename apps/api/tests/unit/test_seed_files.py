@@ -14,6 +14,9 @@ DOCS = {path.name: path.read_text(encoding="utf-8") for path in (SEED / "docs").
 QUESTIONS: list[dict[str, Any]] = yaml.safe_load(
     (ROOT / "evals" / "perguntas.yaml").read_text(encoding="utf-8")
 )
+SEARCH_QUESTIONS: list[dict[str, Any]] = yaml.safe_load(
+    (ROOT / "evals" / "busca.yaml").read_text(encoding="utf-8")
+)
 ACTIONS = {"responder", "consultar", "agendar", "escalar", "nao_sabe", "recusar"}
 
 
@@ -37,6 +40,13 @@ def test_perguntas_tem_o_necessario_para_avaliar() -> None:
             assert question["contem"], question["id"]
         if question["acao"] in {"consultar", "agendar", "escalar"}:
             assert question["ferramenta"], question["id"]
+
+
+def test_perguntas_da_busca_apontam_para_documentos_que_existem() -> None:
+    assert len({question["id"] for question in SEARCH_QUESTIONS}) == len(SEARCH_QUESTIONS)
+    for question in SEARCH_QUESTIONS:
+        assert question["fontes"], question["id"]
+        assert set(question["fontes"]) <= set(DOCS), question["id"]
 
 
 def test_valores_esperados_existem_nas_fontes() -> None:

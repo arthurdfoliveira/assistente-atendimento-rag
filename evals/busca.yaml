@@ -1,0 +1,26 @@
+# Segundo conjunto para medir só a busca (make eval-busca), sem resposta esperada.
+#
+# Foi escrito depois da busca pronta. Os pesos foram escolhidos com as perguntas de
+# perguntas.yaml, então aquele placar é otimista; este mostra como a busca vai com
+# perguntas que ela não viu. Não calibre pesos olhando para cá.
+
+- {id: busca-01, acao: responder, pergunta: "posso ir de bike?", fontes: [localizacao.md]}
+- {id: busca-02, acao: responder, pergunta: "tem chuveiro?", fontes: [perguntas-frequentes.md]}
+- {id: busca-03, acao: responder, pergunta: "esqueci meu fone aí ontem", fontes: [perguntas-frequentes.md]}
+- {id: busca-04, acao: responder, pergunta: "qual ônibus passa perto?", fontes: [localizacao.md]}
+- {id: busca-05, acao: responder, pergunta: "cheguei 15 min atrasado, consigo entrar na aula?", fontes: [regras-e-cancelamento.md]}
+- {id: busca-06, acao: responder, pergunta: "me arrependi da matricula, devolvem o dinheiro?", fontes: [regras-e-cancelamento.md]}
+- {id: busca-07, acao: responder, pergunta: "qual o horário mais vazio?", fontes: [horario-de-funcionamento.md]}
+- {id: busca-08, acao: responder, pergunta: "vcs abrem na véspera de natal?", fontes: [horario-de-funcionamento.md]}
+- {id: busca-09, acao: responder, pergunta: "o que é hyrox?", fontes: [modalidades.md]}
+- {id: busca-10, acao: responder, pergunta: "quero perder peso, qual aula vocês indicam?", fontes: [modalidades.md, personais.md]}
+- {id: busca-11, acao: responder, pergunta: "quantos amigos posso levar no semestral?", fontes: [planos-e-precos.md, perguntas-frequentes.md]}
+- {id: busca-12, acao: responder, pergunta: "que roupa eu uso na primeira aula?", fontes: [aula-experimental.md, regras-e-cancelamento.md]}
+- {id: busca-13, acao: responder, pergunta: "o que acontece se eu atrasar o boleto?", fontes: [planos-e-precos.md]}
+- {id: busca-14, acao: responder, pergunta: "quanto fica o ano inteiro à vista?", fontes: [planos-e-precos.md]}
+- {id: busca-15, acao: responder, pergunta: "minha mãe tem 70 anos, tem alguém que cuide dela?", fontes: [personais.md]}
+- {id: busca-16, acao: responder, pergunta: "nao vou conseguir ir na sessao com o personal hoje", fontes: [personais.md]}
+- {id: busca-17, acao: responder, pergunta: "a musculação precisa marcar hora?", fontes: [modalidades.md]}
+- {id: busca-18, acao: responder, pergunta: "sala climatizada?", fontes: [perguntas-frequentes.md]}
+- {id: busca-19, acao: responder, pergunta: "posso filmar meu treino?", fontes: [regras-e-cancelamento.md]}
+- {id: busca-20, acao: responder, pergunta: "faltei na aula grátis, posso marcar outra?", fontes: [aula-experimental.md]}
