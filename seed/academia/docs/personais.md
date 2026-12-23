@@ -18,6 +18,14 @@ Especialista em emagrecimento e condicionamento físico. Também prepara alunos 
 
 Especialista em reabilitação e em treino para a terceira idade. É a indicação para quem está voltando de uma lesão.
 
+## Juliana Rocha
+
+Especialista em hyrox e treino funcional de alta intensidade. Prepara alunos para competições.
+
+## Diego Martins
+
+Especialista em mobilidade, postura e treino para iniciantes. É a indicação para quem nunca treinou.
+
 ## Cancelar uma sessão
 
 Avise com pelo menos 12 horas de antecedência para remarcar sem custo. Com menos tempo que isso, a sessão é cobrada.

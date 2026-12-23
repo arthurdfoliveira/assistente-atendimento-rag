@@ -11,10 +11,10 @@
 # contem: textos que a resposta precisa ter (um item com "|" aceita qualquer opção)
 # nao_contem: textos que a resposta não pode ter
 
-- {id: horario-01, tags: [horario], acao: responder, pergunta: "Que horas vocês abrem durante a semana?", esperado: "Abre às 6h, de segunda a sexta.", fontes: [horario-de-funcionamento.md], contem: ["6h|6:00|06:00"]}
-- {id: horario-02, tags: [horario], acao: responder, pergunta: "abre domingo?", esperado: "Não abre aos domingos.", fontes: [horario-de-funcionamento.md], contem: ["não|fechad"]}
-- {id: horario-03, tags: [horario, informal], acao: responder, pergunta: "ate q hrs fica aberto no sabado", esperado: "Aos sábados, fecha às 14h.", fontes: [horario-de-funcionamento.md], contem: ["14h|14:00"]}
-- {id: horario-04, tags: [horario], acao: responder, pergunta: "Vocês funcionam em feriado?", esperado: "Nos feriados nacionais, das 8h às 12h, sem aulas coletivas.", fontes: [horario-de-funcionamento.md], contem: ["8h|8:00|08:00", "12h|12:00"]}
+- {id: horario-01, tags: [horario], acao: responder, pergunta: "Que horas vocês abrem durante a semana?", esperado: "Abre às 5h, de segunda a sexta.", fontes: [horario-de-funcionamento.md], contem: ["5h|5:00|05:00"]}
+- {id: horario-02, tags: [horario], acao: responder, pergunta: "abre domingo?", esperado: "Sim, das 8h às 14h.", fontes: [horario-de-funcionamento.md], contem: ["8h|8:00|08:00", "14h|14:00"]}
+- {id: horario-03, tags: [horario, informal], acao: responder, pergunta: "ate q hrs fica aberto no sabado", esperado: "Aos sábados, fecha às 18h.", fontes: [horario-de-funcionamento.md], contem: ["18h|18:00"]}
+- {id: horario-04, tags: [horario], acao: responder, pergunta: "Vocês funcionam em feriado?", esperado: "Nos feriados, das 8h às 14h, sem aulas coletivas.", fontes: [horario-de-funcionamento.md], contem: ["8h|8:00|08:00", "14h|14:00"]}
 - {id: horario-05, tags: [horario], acao: responder, pergunta: "Dia 25 de dezembro vai ter treino?", esperado: "Não, a academia fica fechada em 25 de dezembro.", fontes: [horario-de-funcionamento.md], contem: ["não|fechad"]}
 
 - {id: grade-01, tags: [grade], acao: consultar, pergunta: "Quais os horários de yoga?", esperado: "Lista os horários de yoga da agenda, com as vagas.", ferramenta: listar_horarios}

@@ -10,6 +10,10 @@ Os dias, horários e vagas de cada aula mudam ao longo do ano. Pergunte ao assis
 
 Aula em circuito, com exercícios que usam o peso do corpo. Trabalha força, equilíbrio e fôlego. A intensidade é adaptada a cada aluno, e iniciantes são bem-vindos.
 
+## Hyrox
+
+Aula inspirada nas provas de hyrox, que alternam corrida e exercícios funcionais, como remo, trenó e agachamento com carga. Trabalha resistência e força. É intensa, mas as cargas são adaptadas, e não é preciso competir para participar.
+
 ## Spinning
 
 Aula de bicicleta em ritmo de música, com alto gasto calórico. É intensa, mas cada aluno controla a própria carga. Chegue 5 minutos antes para ajustar a bicicleta.

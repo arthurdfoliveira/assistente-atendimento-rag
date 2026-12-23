@@ -10,7 +10,7 @@ A idade mínima é 14 anos. Alunos de 14 a 17 anos precisam da autorização ass
 
 ## Posso levar um convidado?
 
-Alunos do plano anual podem levar um convidado por mês, sem custo. Nos outros planos, o convidado paga a diária avulsa.
+Sim, sem custo, até o limite do seu plano: 1 convidado por mês no mensal, 3 no semestral e 5 no anual. Acima do limite, o convidado paga a diária avulsa.
 
 ## Tem armário e vestiário?
 

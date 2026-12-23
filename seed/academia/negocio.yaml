@@ -37,6 +37,17 @@ resources:
         starts_at: ["07:00", "19:00"]
 
   - type: aula
+    name: Hyrox
+    description: Corrida alternada com exercícios funcionais
+    capacity: 16
+    duration_minutes: 60
+    schedule:
+      - days: [ter, qui]
+        starts_at: ["06:00", "19:30"]
+      - days: [sab]
+        starts_at: ["14:00"]
+
+  - type: aula
     name: Spinning
     description: Bicicleta em ritmo de música
     capacity: 20
@@ -104,3 +115,25 @@ resources:
     schedule:
       - days: [ter, qui]
         starts_at: ["09:00", "10:00", "14:00", "15:00"]
+
+  - type: personal
+    name: Juliana Rocha
+    description: Hyrox e treino funcional de alta intensidade
+    capacity: 1
+    duration_minutes: 60
+    schedule:
+      - days: [seg, ter, qua, qui]
+        starts_at: ["05:00", "06:00", "20:00", "21:00"]
+      - days: [sab]
+        starts_at: ["15:00", "16:00"]
+
+  - type: personal
+    name: Diego Martins
+    description: Mobilidade, postura e iniciantes
+    capacity: 1
+    duration_minutes: 60
+    schedule:
+      - days: [seg, qua, sex]
+        starts_at: ["12:00", "13:00", "16:00"]
+      - days: [dom]
+        starts_at: ["09:00", "10:00", "11:00"]

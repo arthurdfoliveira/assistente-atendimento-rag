@@ -2,23 +2,23 @@
 
 Todos os planos dão acesso à musculação e às aulas coletivas em qualquer horário de funcionamento. As sessões com personal são contratadas à parte.
 
-| Plano | Preço por mês | Fidelidade | Taxa de matrícula |
-| --- | --- | --- | --- |
-| Mensal | R$ 129,90 | Sem fidelidade | R$ 50,00 |
-| Semestral | R$ 109,90 | 6 meses | Isento |
-| Anual | R$ 89,90 | 12 meses | Isento |
+| Plano | Preço por mês | Fidelidade | Taxa de matrícula | Convidados por mês |
+| --- | --- | --- | --- | --- |
+| Mensal | R$ 129,90 | Sem fidelidade | R$ 50,00 | 1 |
+| Semestral | R$ 109,90 | 6 meses | Isento | 3 |
+| Anual | R$ 89,90 | 12 meses | Isento | 5 |
 
 ## Plano mensal
 
-Custa R$ 129,90 por mês, sem fidelidade. É indicado para quem quer experimentar a rotina antes de assumir um compromisso maior.
+Custa R$ 129,90 por mês, sem fidelidade, e dá direito a levar 1 convidado por mês. É indicado para quem quer experimentar a rotina antes de assumir um compromisso maior.
 
 ## Plano semestral
 
-Custa R$ 109,90 por mês, com fidelidade de 6 meses. Não paga taxa de matrícula e permite trancar por até 30 dias.
+Custa R$ 109,90 por mês, com fidelidade de 6 meses. Não paga taxa de matrícula, permite trancar por até 30 dias e dá direito a levar 3 convidados por mês.
 
 ## Plano anual
 
-Custa R$ 89,90 por mês, com fidelidade de 12 meses. É o menor preço mensal. Não paga taxa de matrícula, permite trancar por até 60 dias e dá direito a levar um convidado por mês.
+Custa R$ 89,90 por mês, com fidelidade de 12 meses. É o menor preço mensal. Não paga taxa de matrícula, permite trancar por até 60 dias e dá direito a levar 5 convidados por mês.
 
 ## Diária avulsa
 
