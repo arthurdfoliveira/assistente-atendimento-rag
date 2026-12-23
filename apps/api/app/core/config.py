@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr | None = None
     telegram_webhook_secret: SecretStr | None = None
 
+    # Onde guardar o modelo de embedding baixado (uns 130 MB, uma vez só)
+    embedding_cache_dir: str = ".cache/fastembed"
+
     # LLM: cadeia de modelos gratuitos, separados por vírgula (ADR 001)
     llm_models: str = ""
 
