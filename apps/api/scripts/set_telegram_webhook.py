@@ -9,6 +9,8 @@ histórico do terminal. Nada aqui imprime o token.
 
 import argparse
 import sys
+import time
+from collections.abc import Callable
 
 import httpx2
 
@@ -16,6 +18,52 @@ from app.channels.telegram import API_BASE
 from app.core.config import Settings
 
 WEBHOOK_PATH = "/webhooks/telegram"
+
+
+# Um túnel novo leva alguns minutos para o Telegram conseguir encontrá-lo
+ATTEMPTS = 40
+WAIT_SECONDS = 10
+
+
+def register(
+    http: httpx2.Client,
+    token: str,
+    secret: str,
+    webhook_url: str,
+    sleep: Callable[[float], None] = time.sleep,
+) -> str | None:
+    """Chama o setWebhook. Devolve o erro, ou None se deu certo.
+
+    Só insiste nas falhas que passam sozinhas: rede e endereço ainda não
+    publicado. Token errado, por exemplo, falha na hora.
+    """
+    error = ""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            data = http.post(
+                f"{API_BASE}/bot{token}/setWebhook",
+                json={
+                    "url": webhook_url,
+                    "secret_token": secret,
+                    "allowed_updates": ["message"],  # só mensagens: menos ruído
+                    "drop_pending_updates": True,  # descarta o que acumulou offline
+                },
+            ).json()
+        except httpx2.HTTPError:
+            error = "falha de rede ao chamar o Telegram"
+        else:
+            if data.get("ok"):
+                return None
+            error = str(data.get("description"))
+            if "resolve host" not in error:
+                return error
+
+        if attempt == 1:
+            print(f"Ainda não deu certo ({error}).", flush=True)
+            print("É normal com um túnel novo. Tentando de novo por alguns minutos...", flush=True)
+        if attempt < ATTEMPTS:
+            sleep(WAIT_SECONDS)
+    return error
 
 
 def main() -> int:
@@ -36,24 +84,15 @@ def main() -> int:
         return 1
 
     webhook_url = base_url + WEBHOOK_PATH
-    try:
-        response = httpx2.post(
-            f"{API_BASE}/bot{settings.telegram_bot_token.get_secret_value()}/setWebhook",
-            json={
-                "url": webhook_url,
-                "secret_token": settings.telegram_webhook_secret.get_secret_value(),
-                "allowed_updates": ["message"],  # só mensagens: menos ruído
-                "drop_pending_updates": True,  # descarta o que acumulou offline
-            },
-            timeout=10,
+    with httpx2.Client(timeout=15) as http:
+        error = register(
+            http,
+            token=settings.telegram_bot_token.get_secret_value(),
+            secret=settings.telegram_webhook_secret.get_secret_value(),
+            webhook_url=webhook_url,
         )
-    except httpx2.HTTPError:
-        print("Erro: falha de rede ao chamar o Telegram.", file=sys.stderr)
-        return 1
-
-    data = response.json()
-    if not data.get("ok"):
-        print(f"Erro do Telegram: {data.get('description')}", file=sys.stderr)
+    if error:
+        print(f"Erro: {error}", file=sys.stderr)
         return 1
 
     print(f"Webhook registrado: {webhook_url}")
