@@ -5,9 +5,10 @@
 
 API_DIR := apps/api
 UV := cd $(API_DIR) && uv run
+NICHO ?= academia
 
 .DEFAULT_GOAL := help
-.PHONY: help env dev down logs test test-unit test-integration lint fmt migrate migration telegram-webhook
+.PHONY: help env dev down logs test test-unit test-integration lint fmt seed migrate migration telegram-webhook
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -49,6 +50,9 @@ migration: env ## Cria uma migration pela diferença entre modelos e banco (uso:
 	@test -n "$(m)" || (echo 'Uso: make migration m="descrição"' && exit 1)
 	cd $(API_DIR) && uv run --env-file ../../.env alembic revision --autogenerate -m "$(m)"
 	@echo "Revise o arquivo gerado antes de aplicar: o autogenerate não enxerga tudo."
+
+seed: migrate ## Carrega o negócio e os documentos no banco (uso: make seed ou make seed NICHO=academia)
+	cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.seed ../../seed/$(NICHO)
 
 telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
 	@test -n "$(URL)" || (echo "Uso: make telegram-webhook URL=https://xxxx.trycloudflare.com" && exit 1)
