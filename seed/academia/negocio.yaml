@@ -1,0 +1,106 @@
+# Configuração do negócio. Para usar o assistente em outro nicho, copie esta pasta,
+# troque este arquivo e os documentos de docs/ e rode `make seed NICHO=<pasta>`.
+#
+# Horários sempre entre aspas: sem elas, o YAML lê 18:00 como um número.
+
+name: Academia Pulso
+description: uma academia de bairro
+tone: Simpático, direto e informal, sem gírias. Trata o cliente por "você" e usa no máximo um emoji por mensagem.
+timezone: America/Sao_Paulo
+
+# Quando há uma pessoa para assumir a conversa
+human_support_hours:
+  - days: [seg, ter, qua, qui, sex]
+    opens: "08:00"
+    closes: "20:00"
+  - days: [sab]
+    opens: "08:00"
+    closes: "13:00"
+
+resource_types:
+  - key: aula
+    label: aula coletiva
+    booking_label: aula experimental
+  - key: personal
+    label: personal
+    booking_label: sessão com personal
+
+# A grade fica só aqui e no banco. Os documentos não repetem dias nem horários.
+resources:
+  - type: aula
+    name: Funcional
+    description: Circuito com o peso do corpo
+    capacity: 15
+    duration_minutes: 50
+    schedule:
+      - days: [seg, qua, sex]
+        starts_at: ["07:00", "19:00"]
+
+  - type: aula
+    name: Spinning
+    description: Bicicleta em ritmo de música
+    capacity: 20
+    duration_minutes: 45
+    schedule:
+      - days: [ter, qui]
+        starts_at: ["06:30", "18:30"]
+      - days: [sab]
+        starts_at: ["09:00"]
+
+  - type: aula
+    name: Yoga
+    description: Posturas, respiração e relaxamento
+    capacity: 12
+    duration_minutes: 60
+    schedule:
+      - days: [ter, qui]
+        starts_at: ["08:00", "20:00"]
+
+  - type: aula
+    name: Pilates solo
+    description: Fortalecimento e postura, no chão
+    capacity: 10
+    duration_minutes: 50
+    schedule:
+      - days: [seg, qua]
+        starts_at: ["09:00", "18:00"]
+
+  - type: aula
+    name: Dança
+    description: Ritmos variados com coreografia simples
+    capacity: 20
+    duration_minutes: 50
+    schedule:
+      - days: [sex]
+        starts_at: ["20:00"]
+      - days: [sab]
+        starts_at: ["10:30"]
+
+  - type: personal
+    name: Rafael Lima
+    description: Ganho de massa muscular e força
+    capacity: 1
+    duration_minutes: 60
+    schedule:
+      - days: [seg, ter, qua, qui, sex]
+        starts_at: ["06:00", "07:00", "08:00", "17:00", "18:00"]
+
+  - type: personal
+    name: Camila Duarte
+    description: Emagrecimento, condicionamento e corrida
+    capacity: 1
+    duration_minutes: 60
+    schedule:
+      - days: [seg, qua, sex]
+        starts_at: ["10:00", "11:00", "19:00", "20:00"]
+      - days: [sab]
+        starts_at: ["08:00", "09:00", "10:00"]
+
+  - type: personal
+    name: Bruno Sato
+    description: Reabilitação e terceira idade
+    capacity: 1
+    duration_minutes: 60
+    schedule:
+      - days: [ter, qui]
+        starts_at: ["09:00", "10:00", "14:00", "15:00"]
