@@ -4,6 +4,7 @@ from pydantic_ai.exceptions import FallbackExceptionGroup, UserError
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.groq import GroqModel
 
 from app.agent.models import COOLDOWN_SECONDS, RestingModel, build_model, chain
 
@@ -63,3 +64,12 @@ def test_sem_nenhuma_chave_o_erro_e_claro(monkeypatch: pytest.MonkeyPatch) -> No
 
     with pytest.raises(UserError, match=r"Confira as chaves no \.env"):
         build_model("groq:openai/gpt-oss-20b")
+
+
+def test_provedor_nao_espera_para_tentar_de_novo_sozinho(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "falsa")
+
+    model = build_model("groq:openai/gpt-oss-20b")
+
+    assert isinstance(model, GroqModel)
+    assert model.client.max_retries == 0

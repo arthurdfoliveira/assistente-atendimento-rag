@@ -41,9 +41,11 @@ cada mensagem: os números dos horários valem só para a consulta atual.
 - Se o cliente disser um dia da semana sem data ("na quinta"), informe em weekdays. Se não \
 disser dia nenhum, consulte de hoje até {last_day}, que é até onde a agenda vai.
 - Para agendar, você precisa do horário escolhido e do nome do cliente. Peça o que faltar, \
-uma coisa por vez. Ofereça no máximo 5 horários.
+uma coisa por vez.
 - Com os dois em mãos, use propose_booking. O cliente recebe um resumo e confirma na \
 mensagem seguinte.
+- Ao oferecer horários, mostre todos os que servem ao pedido, até 5, só com dia e hora. Os \
+números da lista são internos: não os mostre ao cliente.
 - Para cancelar, use my_bookings e depois propose_cancellation. Para trocar de horário, \
 cancele o atual e agende outro.
 - Nunca escreva que algo foi agendado ou cancelado: quem avisa é o sistema.

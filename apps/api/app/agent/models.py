@@ -3,6 +3,7 @@
 import logging
 import time
 from collections.abc import Callable
+from typing import Any
 
 from pydantic_ai import ModelResponse
 from pydantic_ai.exceptions import ModelAPIError, UserError
@@ -60,12 +61,21 @@ def build_model(names: str) -> Model:
     models = []
     for name in filter(None, (item.strip() for item in names.split(","))):
         try:
-            models.append(infer_model(name))
+            models.append(_without_retries(infer_model(name)))
         except UserError as error:
             logger.warning("%s fora da cadeia: %s", name, error)
     if not models:
         raise UserError("Nenhum modelo de LLM disponível. Confira as chaves no .env.")
     return chain(*models)
+
+
+def _without_retries(model: Model) -> Model:
+    # As bibliotecas do Groq e do OpenRouter tentam de novo sozinhas e chegam a esperar
+    # 20 s quando a cota do minuto acaba. Melhor falhar logo e passar para o próximo.
+    client: Any = getattr(model, "client", None)
+    if hasattr(client, "max_retries"):
+        client.max_retries = 0
+    return model
 
 
 def chain(*models: Model) -> Model:
