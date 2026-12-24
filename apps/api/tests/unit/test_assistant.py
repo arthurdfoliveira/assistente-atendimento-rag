@@ -1,7 +1,7 @@
 """O agente com um LLM falso: aqui se testa o que o nosso código garante."""
 
 from collections.abc import Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -120,7 +120,7 @@ class FakeAgenda:
 
     async def open_slots(self, names: Sequence[str], start: date, end: date) -> list[SlotView]:
         self.calls.append(("open_slots", list(names), start, end))
-        return self.slots
+        return [slot for slot in self.slots if start <= slot.starts_at.date() <= end]
 
     async def my_bookings(self) -> list[BookingView]:
         slot = self.slots[0]
@@ -165,7 +165,7 @@ async def test_responde_citando_a_fonte() -> None:
         (draft("answer", "O corte custa R$ 40,00.", 7), "sources"),
         (draft("answer", "O corte custa R$ 35,00.", 1), "R$ 35,00"),
         # O número existe, mas em outro trecho: a fonte citada estaria errada
-        (draft("answer", "Abre às 9h.", 1), "9h"),
+        (draft("answer", "Abre às 9h.", 1), "aparecem no trecho 2"),
         # Informação disfarçada de conversa
         (draft("chat", "Oi! O corte custa R$ 35,00."), "R$ 35,00"),
     ],
@@ -392,3 +392,47 @@ async def test_corrigir_o_nome_gera_nova_proposta() -> None:
     reply = await ask(llm, "é Ana Lima", agenda=agenda)
 
     assert reply.outcome == "proposed"
+
+
+async def test_dia_sem_horario_ja_traz_os_proximos() -> None:
+    empty = call("find_slots", names=["João"], start="2027-01-07", end="2027-01-07")
+    llm = FakeLLM(empty, draft("schedule", "Dia 07/01 não tem. João tem 05/01 às 10h e às 18h."))
+
+    reply = await ask(llm, "tem horário na quinta?")
+
+    assert reply.kind == "schedule"
+    assert llm.complaints == ""
+
+
+def test_alternativas_incluem_o_mesmo_dia_da_semana() -> None:
+    first = NOW.replace(hour=10, minute=0)
+    daily = [
+        SlotView(uuid4(), "João", "barbeiro", first + timedelta(days=day), 1, 1)
+        for day in range(1, 12)
+    ]
+    thursday = date(2027, 1, 7).weekday()
+
+    days = [slot.starts_at.day for slot in assistant._alternatives(daily, {thursday})]
+
+    # As cinco mais próximas, e a quinta seguinte (14), que ficaria de fora
+    assert days == [5, 6, 7, 8, 9, 14]
+
+
+async def test_dia_da_semana_e_filtrado_pelo_codigo() -> None:
+    # Os horários falsos são de uma terça-feira, fora do período pedido
+    args = {"names": ["João"], "start": "2027-01-04", "end": "2027-01-04"}
+    tuesday = call("find_slots", **args, weekdays=["terça-feira"])
+    friday = call("find_slots", **args, weekdays=["sexta-feira"])
+    llm = FakeLLM(tuesday, friday, draft("chat", "Certo."))
+
+    await ask(llm, "tem na terça ou na sexta?")
+
+    results = [
+        str(part.content)
+        for message in llm.requests[-1]
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, ToolReturnPart) and part.tool_name == "find_slots"
+    ]
+    assert results[0].startswith("1. João (barbeiro), terça-feira, 05/01, às 10h")
+    assert results[1].startswith("Nenhum horário livre no período: sexta-feira.")

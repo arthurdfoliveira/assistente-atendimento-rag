@@ -5,9 +5,9 @@ import logging
 import re
 import unicodedata
 import uuid
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence, Set
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
@@ -30,6 +30,7 @@ from pydantic_ai.models import Model
 
 from app.agent.grounding import unsupported_figures
 from app.agent.prompt import build_instructions, describe_moment
+from app.core.moments import WEEKDAYS, weekday_name
 from app.models import ProposalAction
 from app.rag.search import SearchHit
 from app.schemas.business import BusinessConfig
@@ -44,6 +45,15 @@ from app.services.booking import (
 logger = logging.getLogger(__name__)
 
 ReplyKind = Literal["answer", "schedule", "not_found", "chat", "action", "unavailable"]
+WeekdayName = Literal[
+    "segunda-feira",
+    "terça-feira",
+    "quarta-feira",
+    "quinta-feira",
+    "sexta-feira",
+    "sábado",
+    "domingo",
+]
 Search = Callable[[str], Awaitable[Sequence[SearchHit]]]
 
 
@@ -76,6 +86,7 @@ UNAVAILABLE = "Estou com um problema para responder agora. Tente de novo daqui a
 # a cota do dia.
 MAX_REQUESTS = 7
 MAX_SLOTS_SHOWN = 40
+MAX_ALTERNATIVES = 5
 TIMEOUT_SECONDS = 40
 # No plano gratuito, a sobrecarga costuma durar segundos. Vale uma segunda tentativa
 # antes de dizer ao cliente que não dá para responder.
@@ -221,29 +232,52 @@ async def search_documents(ctx: RunContext[Deps], query: str) -> str:
 
 
 @agent.tool
-async def find_slots(ctx: RunContext[Deps], names: list[str], start: date, end: date) -> str:
+async def find_slots(
+    ctx: RunContext[Deps],
+    names: list[str],
+    start: date,
+    end: date,
+    weekdays: list[WeekdayName] | None = None,
+) -> str:
     """Consulta os horários com vaga, numerados.
 
     Args:
         names: Nomes exatos do que o cliente quer reservar. Vazio procura em todos.
         start: Primeiro dia.
-        end: Último dia, incluído.
+        end: Último dia, incluído. Sem data exata, use o último dia da agenda.
+        weekdays: Só estes dias da semana, quando o cliente não disser a data. A procura vai
+            até o fim da agenda.
     """
     deps = ctx.deps
     known = [name for name, _, _ in deps.resources]
     if unknown := set(names) - set(known):
         return f"Não existe: {', '.join(sorted(unknown))}. Os nomes são: {', '.join(known)}."
-    found = await deps.agenda.open_slots(names, start, end)
+    if weekdays:
+        # Achar as quintas no meio de uma lista é onde o modelo erra: o código filtra
+        wanted = {WEEKDAYS.index(name) for name in weekdays}
+        found = await deps.agenda.open_slots(names, start, date.max)
+        found = [slot for slot in found if slot.starts_at.weekday() in wanted]
+        period = " ou ".join(weekdays)
+    else:
+        wanted = _weekdays_between(start, end)
+        found = await deps.agenda.open_slots(names, start, end)
+        period = f"{weekday_name(start)}, {start:%d/%m}"
+        if end != start:
+            period += f", até {weekday_name(end)}, {end:%d/%m}"
+    lines = []
     if not found:
-        text = "Nenhum horário livre nesse período. A agenda abre com até 14 dias de antecedência."
-        deps.agenda_texts.append(text)
-        return text
-    first = len(deps.slots) + 1
+        # Diz as datas por extenso, para o modelo poder citá-las, e já traz alternativas
+        lines.append(f"Nenhum horário livre no período: {period}.")
+        found = _alternatives(await deps.agenda.open_slots(names, date.min, date.max), wanted)
+        if found:
+            lines.append("Ofereça uma destas alternativas:")
+        deps.agenda_texts.append(lines[0])
+
     shown = found[:MAX_SLOTS_SHOWN]
-    deps.slots += shown
     texts = [str(slot) for slot in shown]
+    lines += [f"{number}. {text}" for number, text in enumerate(texts, len(deps.slots) + 1)]
+    deps.slots += shown
     deps.agenda_texts += texts
-    lines = [f"{number}. {text}" for number, text in enumerate(texts, start=first)]
     if len(found) > len(shown):
         lines.append("Há mais horários. Consulte menos dias ou nomes para ver o resto.")
     return "\n".join(lines)
@@ -294,12 +328,39 @@ def check_grounding(ctx: RunContext[Deps], draft: Draft | ActionResult) -> Draft
         conversation=[*deps.customer_texts, moment],
     )
     if invented:
+        listed = ", ".join(invented)
+        # Muitas vezes o número está certo e só faltou citar o trecho dele. Dizer qual é
+        # evita que o modelo desista de uma resposta boa.
+        uncited = [
+            str(number)
+            for number, hit in enumerate(deps.found, start=1)
+            if hit not in cited and len(unsupported_figures(listed, [hit.content])) < len(invented)
+        ]
+        if uncited:
+            raise _redo(
+                "número de trecho não citado",
+                f"Estes números não estão nos trechos citados: {listed}. Eles aparecem no trecho"
+                f" {' e '.join(uncited)}. Se foi de lá que saíram, inclua-o em `sources`. Se não,"
+                " corrija a resposta.",
+            )
         raise _redo(
             "número fora da fonte",
-            f"Estes números não estão nos trechos citados nem na agenda: {', '.join(invented)}."
-            " Use só os que aparecem neles e cite o trecho de onde saíram, ou use not_found.",
+            f"Estes números não estão nos trechos encontrados nem na agenda: {listed}. Use só os"
+            " que aparecem neles, ou use not_found.",
         )
     return draft
+
+
+def _weekdays_between(start: date, end: date) -> set[int]:
+    days = range(min((end - start).days, 6) + 1)
+    return {(start + timedelta(days=offset)).weekday() for offset in days}
+
+
+def _alternatives(slots: Sequence[SlotView], weekdays: Set[int]) -> list[SlotView]:
+    """Outros horários, em ordem. Quem pediu quinta quer saber da outra quinta."""
+    same_weekday = [slot for slot in slots if slot.starts_at.weekday() in weekdays]
+    chosen = same_weekday[:MAX_ALTERNATIVES] + list(slots[:MAX_ALTERNATIVES])
+    return sorted(set(chosen), key=lambda slot: slot.starts_at)
 
 
 def _already_proposed() -> ModelRetry:

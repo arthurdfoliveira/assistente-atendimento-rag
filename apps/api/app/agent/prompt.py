@@ -38,6 +38,8 @@ Dá para reservar:
 
 - Dias, horários e vagas vêm só de find_slots, nunca dos documentos. Consulte de novo a \
 cada mensagem: os números dos horários valem só para a consulta atual.
+- Se o cliente disser um dia da semana sem data ("na quinta"), informe em weekdays. Se não \
+disser dia nenhum, consulte de hoje até {last_day}, que é até onde a agenda vai.
 - Para agendar, você precisa do horário escolhido e do nome do cliente. Peça o que faltar, \
 uma coisa por vez. Ofereça no máximo 5 horários.
 - Com os dois em mãos, use propose_booking. O cliente recebe um resumo e confirma na \
@@ -86,6 +88,7 @@ def build_instructions(
         tone=business.tone,
         # Com a lista pronta, o modelo não precisa calcular que dia é "terça que vem"
         calendar=", ".join(f"{weekday_name(day)} {day:%d/%m}" for day in days),
+        last_day=f"{days[-1]:%d/%m}",
         resources="\n".join(f"- {name} ({kind}): {about}" for name, kind, about in resources)
         or "- nada no momento",
         pending=PENDING.format(summary=pending) if pending else "",
