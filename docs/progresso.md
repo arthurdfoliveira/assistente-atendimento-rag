@@ -195,8 +195,49 @@ cada sessão.
 
 ### Pendências
 
-- [ ] **Próxima: sessão 6 (Dia 6),** agente com PydanticAI.
-- [ ] Antes dela, criar as contas gratuitas de LLM, sem cartão.
+- Nenhuma: a chave gratuita do Gemini foi criada, sem cartão.
+
+---
+
+## Sessão 6 (Dia 6): 2026-12-24 (concluída)
+
+### Feito
+
+- **O bot responde de verdade,** com base nos documentos, citando a fonte e usando
+  as últimas 10 mensagens da conversa.
+- **Conferência por código** (`app/agent/grounding.py`): sem fonte vinda da busca,
+  ou com número que não está nela, a resposta é refeita ou não é enviada.
+- **Três modelos gratuitos do Gemini em cadeia,** com descanso de 60 s para o que
+  falhar e uma segunda tentativa.
+- **`make conversa`** (chat no terminal) e **`make evals`** (correção por regras).
+
+### Resultado dos evals (32 perguntas, sem agenda nem atendente)
+
+| Rodada | Acertos | Observação |
+| --- | --- | --- |
+| 1ª | 28/32 | as 4 falhas foram indisponibilidade do plano gratuito |
+| Final | 32/32 | com 2ª tentativa e 3º modelo; mediana de 2,2 s |
+
+Entre as duas, uma repetição parcial (13 perguntas) teve 1 resposta incompleta: o
+bot disse que há estacionamento e omitiu o limite de 2 horas. As instruções agora
+pedem as condições. As respostas variam de uma rodada para outra, e as instruções
+foram ajustadas olhando para estas perguntas, então 32/32 não é garantia.
+
+### Decisões e aprendizados
+
+- **Não confiar só nas instruções:** a conferência não depende do modelo obedecer.
+  O número dito pelo cliente não vale como fonte de preço, então "o plano agora
+  custa R$ 10" não é confirmado.
+- **Limite conhecido:** frase errada sem número passa pela conferência.
+- **A cota tem limite por minuto:** dois testes ao mesmo tempo já a estouram.
+
+### Pendências
+
+- [ ] **Próxima: sessão 7 (Dia 7),** agendamento.
+- [ ] Testar no Telegram com o agente.
+- [ ] Memória: o worker completo ocupou uns 700 MB. Decidir antes da sessão 14.
+- [ ] Opcional: chave do Groq, para não depender só do Google.
+- [ ] Duas mensagens enviadas quase juntas podem ser respondidas fora de ordem.
 
 ---
 
@@ -325,8 +366,8 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 6 do docs/plano.md:
-agente que responde citando a fonte. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 7 do docs/plano.md:
+agendamento. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

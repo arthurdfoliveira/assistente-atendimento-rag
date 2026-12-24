@@ -9,14 +9,15 @@ O caso de demonstração é a **Academia Pulso**, uma academia fictícia. A
 arquitetura não depende do nicho: para atender uma barbearia, uma clínica ou uma
 loja, a meta é trocar só os documentos e a configuração, sem mexer no código.
 
-> **Em desenvolvimento.** Hoje o bot recebe mensagens do Telegram e responde em
-> eco, passando por uma fila e guardando a conversa no banco. O que falta está no [roadmap](#roadmap).
+> **Em desenvolvimento.** Hoje o bot responde no Telegram com base nos documentos,
+> cita a fonte e admite quando não sabe. O que falta está no [roadmap](#roadmap).
 
 ## Stack
 
 | Camada | Hoje | Planejado |
 | --- | --- | --- |
-| API | Python 3.12, FastAPI, Pydantic | PydanticAI (agente) |
+| API | Python 3.12, FastAPI, Pydantic | |
+| Agente | PydanticAI com uma cadeia de modelos gratuitos do Gemini | Agenda e repasse para humano |
 | Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
 | Canais | Telegram | Chat web e WhatsApp (número de teste) |
 | Web | | React, TypeScript, Vite |
@@ -48,6 +49,23 @@ Com a stack no ar, carregue o negócio de demonstração:
 make seed
 ```
 
+Crie uma chave gratuita do Gemini em <https://aistudio.google.com/apikey>, sem
+cadastrar cartão, e preencha `GEMINI_API_KEY` no `.env`. Aí já dá para conversar:
+
+```bash
+make conversa
+```
+
+### Como o bot evita inventar
+
+O modelo não acessa a internet. A única fonte dele é a busca nos documentos do
+negócio, e o código confere cada resposta antes de enviar:
+
+- informação do negócio precisa citar um trecho que veio mesmo da busca;
+- todo preço, horário, prazo ou porcentagem precisa aparecer nesse trecho;
+- se o modelo errar de novo depois de avisado, o cliente recebe "não encontrei com
+  segurança", e não o palpite.
+
 ### Usar em outro nicho
 
 Copie `seed/academia` para, por exemplo, `seed/barbearia`, troque o
@@ -76,6 +94,8 @@ validado, e um erro é apontado antes de mudar o banco.
 | `make seed` | Carrega o negócio e os documentos de `seed/academia` |
 | `make busca Q="tem estacionamento?"` | Mostra os trechos que a busca encontra |
 | `make eval-busca` | Mede a busca, sem gastar LLM |
+| `make conversa` | Conversa com o bot no terminal, sem Telegram |
+| `make evals` | Avalia as respostas com o LLM real (gasta a cota gratuita) |
 | `make lint` | Checa formatação, erros e tipos |
 | `make fmt` | Formata o código |
 
@@ -87,7 +107,7 @@ validado, e um erro é apontado antes de mudar o banco.
 - [x] Fila de mensagens com idempotência
 - [x] Ingestão de documentos (PDF e Markdown) com embeddings locais
 - [x] Busca híbrida (significado e palavras), com medição sem LLM
-- [ ] Agente que responde citando a fonte
+- [x] Agente que responde citando a fonte, com conferência por código
 - [ ] Agendamento e repasse para humano
 - [ ] Painel do atendente
 - [ ] Chat web e WhatsApp

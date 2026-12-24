@@ -69,6 +69,22 @@ gratuita.
 resposta registra qual modelo a gerou (Logfire e tabela de mensagens). Os
 modelos da cadeia precisam fazer tool-calling bem, o que os evals verificam.
 
+**Revisão na sessão 6 (2026-12-24):**
+
+- **Cadeia em uso:** `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` e
+  `gemini-3.8-flash`. Só a chave do Gemini é obrigatória; Groq e OpenRouter entram
+  por `LLM_MODELS`.
+- **O plano gratuito fica sobrecarregado** (erros 503 e 429) por alguns segundos.
+  Por isso, um modelo que falha é pulado por 60 s (`RestingModel`), e o agente
+  tenta de novo uma vez antes da mensagem fixa.
+- **O código confere a resposta** (`app/agent/grounding.py`), em vez de confiar só
+  nas instruções: informação do negócio exige fonte que veio da busca, e todo preço,
+  horário, prazo ou porcentagem precisa aparecer no trecho citado. Se o modelo
+  errar de novo depois de avisado, a resposta não é enviada.
+- **O que isso não garante:** uma frase errada sem número passa. Os evals cobrem
+  esse caso. O modelo não tem acesso à internet: a única ferramenta é a busca nos
+  documentos do negócio.
+
 ### 2. Fila: interface `TaskQueue` com duas implementações
 
 **Decisão:**
@@ -291,6 +307,6 @@ limites devem ser reconferidos na sessão 14.
 ## Verificações pendentes
 
 - Cotas atuais dos provedores de LLM: ao criar as contas.
-- Memória do modelo de embedding na hospedagem (medida na sessão 4: ~525 MB):
+- Memória na hospedagem (o worker completo ocupou ~700 MB na sessão 6):
   decidir antes da sessão 14.
 - Limites de Render/Koyeb, Neon, Upstash e Vercel: sessão 14.

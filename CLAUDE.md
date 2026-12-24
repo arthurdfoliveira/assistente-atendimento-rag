@@ -13,6 +13,7 @@
 - make migrate → aplica as migrations; make migration m="..." cria uma nova
 - make seed   → carrega seed/academia no banco (NICHO=<pasta> para outro)
 - make busca Q="..." → trechos encontrados; make eval-busca → mede a busca (sem LLM)
+- make conversa → conversa com o bot no terminal (gasta a cota do LLM)
 - make lint   → ruff + mypy (api), eslint + tsc (web)
 - make evals  → roda evals/ contra o agente (sob demanda, nunca no push)
 
@@ -20,7 +21,9 @@
 - Camadas: routers → services → repositories. Router não faz SQL.
 - Canais implementam channels/base.py. O agente não importa nada de channels/.
 - Webhook só valida e enfileira; o worker processa e responde.
-- O agente só acessa dados via tools. Toda entrada/saída de API usa schema Pydantic.
+- O agente só acessa dados via tools, e app/agent/grounding.py confere fontes e números.
+  Não afrouxe essa conferência para uma resposta passar.
+- Toda entrada/saída de API usa schema Pydantic.
 
 ## Neutralidade de nicho
 - Nada específico de academia fora de seed/ e da configuração do negócio.
