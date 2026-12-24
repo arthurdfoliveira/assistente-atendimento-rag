@@ -10,7 +10,7 @@ NICHO ?= academia
 export PYDANTIC_AI_NO_BANNER := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help env dev down logs test test-unit test-integration lint fmt seed busca eval-busca conversa evals migrate migration telegram-webhook
+.PHONY: help env dev down logs test test-unit test-integration lint fmt seed busca eval-busca conversa evals agendamentos migrate migration telegram-webhook
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -67,7 +67,10 @@ conversa: env ## Conversa com o bot no terminal, sem Telegram (gasta a cota do L
 	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.chat
 
 evals: env ## Avalia o agente com o LLM real (uso: make evals ou make evals TAGS=planos)
-	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.run_evals ../../evals/perguntas.yaml --tags "$(TAGS)"
+	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.run_evals ../../evals/perguntas.yaml ../../evals/conversas.yaml --tags "$(TAGS)"
+
+agendamentos: env ## Lista as reservas confirmadas que estão no banco
+	@docker compose exec -T postgres psql -U app -d app -c "select r.name as recurso, to_char(s.starts_at at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI') as quando, b.customer_name as cliente, b.channel as canal from bookings b join slots s on s.id = b.slot_id join resources r on r.id = s.resource_id where b.status = 'confirmed' order by s.starts_at"
 
 telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
 	@test -n "$(URL)" || (echo "Uso: make telegram-webhook URL=https://xxxx.trycloudflare.com" && exit 1)
