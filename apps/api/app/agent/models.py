@@ -5,7 +5,7 @@ import time
 from collections.abc import Callable
 
 from pydantic_ai import ModelResponse
-from pydantic_ai.exceptions import ModelAPIError
+from pydantic_ai.exceptions import ModelAPIError, UserError
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models import Model, ModelRequestParameters, infer_model
 from pydantic_ai.models.fallback import FallbackModel
@@ -55,9 +55,17 @@ def build_model(names: str) -> Model:
     """Monta a cadeia a partir de "provedor:modelo,provedor:modelo".
 
     As chaves vêm do ambiente, com o nome que cada provedor usa (GEMINI_API_KEY,
-    GROQ_API_KEY, OPENROUTER_API_KEY). Sem a chave, o PydanticAI levanta UserError.
+    GROQ_API_KEY, OPENROUTER_API_KEY). Quem não tem chave fica fora da cadeia.
     """
-    return chain(*(infer_model(name.strip()) for name in names.split(",") if name.strip()))
+    models = []
+    for name in filter(None, (item.strip() for item in names.split(","))):
+        try:
+            models.append(infer_model(name))
+        except UserError as error:
+            logger.warning("%s fora da cadeia: %s", name, error)
+    if not models:
+        raise UserError("Nenhum modelo de LLM disponível. Confira as chaves no .env.")
+    return chain(*models)
 
 
 def chain(*models: Model) -> Model:

@@ -11,9 +11,12 @@ from typing import Literal
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Do mais leve ao mais lento. Cada modelo tem cota própria no plano gratuito.
+# Duas empresas, para uma sobrecarga não derrubar todos. O Gemini vem antes por ter a
+# cota maior; no Groq, cada modelo aceita umas 2 respostas por minuto e 100 chamadas por
+# dia. Modelo sem chave no ambiente é ignorado.
 DEFAULT_LLM_MODELS = (
-    "google:gemini-3.5-flash-lite,google:gemini-3.1-flash-lite,google:gemini-3.8-flash"
+    "google:gemini-3.5-flash-lite,google:gemini-3.1-flash-lite,"
+    "groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b"
 )
 
 

@@ -1,11 +1,11 @@
 import pytest
 from pydantic_ai import Agent, ModelHTTPError, ModelResponse, TextPart
-from pydantic_ai.exceptions import FallbackExceptionGroup
+from pydantic_ai.exceptions import FallbackExceptionGroup, UserError
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from app.agent.models import COOLDOWN_SECONDS, RestingModel, chain
+from app.agent.models import COOLDOWN_SECONDS, RestingModel, build_model, chain
 
 
 class Counter:
@@ -47,3 +47,19 @@ async def test_o_ultimo_da_cadeia_e_sempre_tentado() -> None:
             await agent.run("oi")
 
     assert (main.calls, backup.calls) == (1, 2)
+
+
+def test_modelo_sem_chave_fica_fora_da_cadeia(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "falsa")
+
+    model = build_model("groq:openai/gpt-oss-20b, google:gemini-3.5-flash-lite,")
+
+    assert model.model_name == "gemini-3.5-flash-lite"
+
+
+def test_sem_nenhuma_chave_o_erro_e_claro(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    with pytest.raises(UserError, match=r"Confira as chaves no \.env"):
+        build_model("groq:openai/gpt-oss-20b")
