@@ -71,9 +71,11 @@ modelos da cadeia precisam fazer tool-calling bem, o que os evals verificam.
 
 **Revisão na sessão 6 (2026-12-24):**
 
-- **Cadeia em uso:** `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` e
-  `gemini-3.8-flash`. Só a chave do Gemini é obrigatória; Groq e OpenRouter entram
-  por `LLM_MODELS`.
+- **Cadeia em uso:** `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` e, no Groq,
+  `gpt-oss-120b` e `gpt-oss-20b`. Três modelos do Gemini caíam juntos, então a
+  reserva precisa ser de outra empresa. O `gemini-3.8-flash` saiu: só 20 chamadas
+  por dia. O Groq dá 100 chamadas por dia e 8.000 tokens por minuto em cada modelo,
+  e cada resposta usa uns 4.000: serve de reserva, não de principal.
 - **O plano gratuito fica sobrecarregado** (erros 503 e 429) por alguns segundos.
   Por isso, um modelo que falha é pulado por 60 s (`RestingModel`), e o agente
   tenta de novo uma vez antes da mensagem fixa.

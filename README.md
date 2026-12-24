@@ -17,7 +17,7 @@ loja, a meta é trocar só os documentos e a configuração, sem mexer no códig
 | Camada | Hoje | Planejado |
 | --- | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic | |
-| Agente | PydanticAI com uma cadeia de modelos gratuitos do Gemini | Repasse para humano |
+| Agente | PydanticAI com uma cadeia de modelos gratuitos (Gemini e Groq) | Repasse para humano |
 | Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
 | Canais | Telegram | Chat web e WhatsApp (número de teste) |
 | Web | | React, TypeScript, Vite |
@@ -50,7 +50,9 @@ make seed
 ```
 
 Crie uma chave gratuita do Gemini em <https://aistudio.google.com/apikey>, sem
-cadastrar cartão, e preencha `GEMINI_API_KEY` no `.env`. Aí já dá para conversar:
+cadastrar cartão, e preencha `GEMINI_API_KEY` no `.env`. Uma chave do
+[Groq](https://console.groq.com/keys), também gratuita, serve de reserva para
+quando o Gemini estiver sobrecarregado. Aí já dá para conversar:
 
 ```bash
 make conversa

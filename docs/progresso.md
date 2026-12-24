@@ -280,8 +280,8 @@ houve uma rodada completa depois das últimas correções.
 ### Pendências
 
 - [ ] **Próxima: sessão 8 (Dia 8),** atendimento humano e segurança.
-- [ ] **Chave do Groq (gratuita):** os três modelos do Gemini caem juntos com
-      frequência, e o `gemini-3.8-flash` tem cota diária pequena.
+- [x] Chave do Groq criada em 2026-12-24. Entrou como reserva, com dois modelos, no
+      lugar do `gemini-3.8-flash` (só 20 chamadas por dia).
 - [ ] Rodar `make evals` completo em um horário com menos sobrecarga.
 - [ ] Quem agenda pelo Telegram e pelo terminal conta como dois clientes.
 
