@@ -6,6 +6,7 @@ o que foi importado: um modelo esquecido nesta lista não gera migration.
 
 from app.models.base import Base
 from app.models.conversation import Conversation, ConversationStatus, Message, MessageRole
+from app.models.handoff import Handoff, HandoffReason
 from app.models.knowledge import EMBEDDING_DIM, SEARCH_CONFIG, Chunk, Document, DocumentStatus
 from app.models.scheduling import (
     Booking,
@@ -29,6 +30,8 @@ __all__ = [
     "ConversationStatus",
     "Document",
     "DocumentStatus",
+    "Handoff",
+    "HandoffReason",
     "Message",
     "MessageRole",
     "ProposalAction",
