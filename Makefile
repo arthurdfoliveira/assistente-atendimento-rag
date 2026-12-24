@@ -6,9 +6,11 @@
 API_DIR := apps/api
 UV := cd $(API_DIR) && uv run
 NICHO ?= academia
+# Sem o anúncio que o PydanticAI imprime na primeira execução
+export PYDANTIC_AI_NO_BANNER := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help env dev down logs test test-unit test-integration lint fmt seed busca eval-busca migrate migration telegram-webhook
+.PHONY: help env dev down logs test test-unit test-integration lint fmt seed busca eval-busca conversa evals migrate migration telegram-webhook
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -60,6 +62,12 @@ busca: env ## Mostra o que a busca encontra (uso: make busca Q="tem estacionamen
 
 eval-busca: env ## Mede a busca com as perguntas dos evals (sem LLM, de graça)
 	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.eval_search ../../evals/perguntas.yaml ../../evals/busca.yaml
+
+conversa: env ## Conversa com o bot no terminal, sem Telegram (gasta a cota do LLM)
+	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.chat
+
+evals: env ## Avalia o agente com o LLM real (uso: make evals ou make evals TAGS=planos)
+	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.run_evals ../../evals/perguntas.yaml --tags "$(TAGS)"
 
 telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
 	@test -n "$(URL)" || (echo "Uso: make telegram-webhook URL=https://xxxx.trycloudflare.com" && exit 1)
