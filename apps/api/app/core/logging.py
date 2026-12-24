@@ -11,3 +11,7 @@ def configure_logging() -> None:
     # O arq registra em INFO os argumentos de cada job, ou seja, o que o cliente
     # escreveu. Conversa é dado pessoal e não vai para o log.
     logging.getLogger("arq.worker").setLevel(logging.WARNING)
+
+    # Uma linha por chamada ao LLM, sem utilidade no dia a dia
+    for name in ("httpx", "google_genai"):
+        logging.getLogger(name).setLevel(logging.WARNING)

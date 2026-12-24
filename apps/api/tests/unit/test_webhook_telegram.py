@@ -37,7 +37,7 @@ def queue() -> FakeQueue:
 def client(queue: FakeQueue) -> Iterator[TestClient]:
     settings = Settings(
         app_env="test",
-        queue_backend="inprocess",
+        queue_backend="arq",
         telegram_bot_token="123456:TOKEN-DE-TESTE",
         telegram_webhook_secret=SECRET,
     )
@@ -103,7 +103,7 @@ def test_telegram_nao_configurado_retorna_503(
 ) -> None:
     settings = Settings(
         app_env="test",
-        queue_backend="inprocess",
+        queue_backend="arq",
         telegram_bot_token=token,
         telegram_webhook_secret="",
     )

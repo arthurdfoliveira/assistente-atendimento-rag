@@ -61,7 +61,8 @@ class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     job_serializer = serialize
     job_deserializer = deserialize
-    job_timeout = 60
+    # Cabe o pior caso do agente: duas tentativas de 40 s e a pausa entre elas
+    job_timeout = 120
     # Ao receber o sinal de parada, termina o que está fazendo antes de sair
     job_completion_wait = 8
     # Com que frequência grava o sinal de vida lido por `arq --check`

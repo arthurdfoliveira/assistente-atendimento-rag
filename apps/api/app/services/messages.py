@@ -1,23 +1,23 @@
 """Processamento de uma mensagem recebida: guardar, responder, marcar."""
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agent.assistant import Reply, Turn
 from app.channels.base import Channel, IncomingMessage
-from app.models import ConversationStatus
+from app.models import ConversationStatus, MessageRole, Tenant
 from app.repositories import conversations, tenants
 
 logger = logging.getLogger(__name__)
 
-# Recebe a mensagem e devolve o texto da resposta
-Responder = Callable[[IncomingMessage], Awaitable[str]]
+# Quantas mensagens anteriores o agente recebe. O bastante para entender "e o outro?"
+# sem gastar a cota com a conversa inteira.
+HISTORY_LIMIT = 10
 
-
-async def echo(message: IncomingMessage) -> str:
-    """Resposta provisória, até o agente existir (sessão 6)."""
-    return message.text
+# Recebe o negócio, as mensagens anteriores e a pergunta
+Responder = Callable[[Tenant, Sequence[Turn], str], Awaitable[Reply]]
 
 
 class MessageProcessor:
@@ -37,7 +37,7 @@ class MessageProcessor:
         sessions: async_sessionmaker[AsyncSession],
         channels: Mapping[str, Channel],
         tenant_slug: str,
-        respond: Responder = echo,
+        respond: Responder,
     ) -> None:
         self._sessions = sessions
         self._channels = channels
@@ -73,9 +73,14 @@ class MessageProcessor:
                 return
 
             if tenant.bot_enabled and conversation.status is ConversationStatus.BOT:
-                reply = await self._respond(incoming)
-                await self._channels[incoming.channel].send_text(incoming.chat_id, reply)
-                conversations.add_reply(session, conversation, reply)
+                previous = await conversations.recent(session, conversation.id, HISTORY_LIMIT)
+                history = [
+                    Turn(from_customer=item.role is MessageRole.CUSTOMER, text=item.content)
+                    for item in previous
+                ]
+                reply = await self._respond(tenant, history, incoming.text)
+                await self._channels[incoming.channel].send_text(incoming.chat_id, reply.text)
+                conversations.add_reply(session, conversation, reply.text, reply.model)
 
             await conversations.mark_processed(session, message)
 

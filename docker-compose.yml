@@ -40,12 +40,15 @@ services:
       REDIS_URL: redis://redis:6379/0
     volumes:
       - ./apps/api/app:/app/app
+      # O modelo de embedding (130 MB) é baixado uma vez só
+      - embedding-cache:/app/.cache/fastembed
     healthcheck:
       test: ["CMD", "arq", "--check", "app.worker.WorkerSettings"]
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      # Na primeira vez, baixa o modelo antes de começar
+      start_period: 120s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -93,3 +96,4 @@ services:
 
 volumes:
   postgres-data:
+  embedding-cache:

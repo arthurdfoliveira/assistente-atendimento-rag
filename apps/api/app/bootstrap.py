@@ -3,11 +3,15 @@
 A API e o worker usam as mesmas funções, para não divergirem.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx2
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agent.assistant import Assistant
+from app.agent.models import build_model
 from app.channels.base import Channel
 from app.channels.telegram import TelegramChannel
 from app.core.config import Settings
@@ -15,7 +19,10 @@ from app.core.database import create_engine, create_session_factory
 from app.queue.arq import ArqQueue, create_redis
 from app.queue.base import TaskQueue
 from app.queue.inprocess import InProcessQueue
-from app.services.messages import MessageProcessor
+from app.rag.embeddings import FastEmbedder
+from app.rag.search import DocumentSearch
+from app.services.answering import AgentResponder
+from app.services.messages import MessageProcessor, Responder
 
 
 def build_channels(settings: Settings, http: httpx2.AsyncClient) -> dict[str, Channel]:
@@ -30,16 +37,29 @@ def build_channels(settings: Settings, http: httpx2.AsyncClient) -> dict[str, Ch
     return channels
 
 
+async def build_responder(
+    settings: Settings, sessions: async_sessionmaker[AsyncSession]
+) -> Responder:
+    # Carregar o modelo de embedding leva segundos: em outra thread, o processo
+    # continua respondendo enquanto isso.
+    embedder = await asyncio.to_thread(FastEmbedder, settings.embedding_cache_dir)
+    return AgentResponder(
+        Assistant(build_model(settings.llm_models)), DocumentSearch(sessions, embedder)
+    )
+
+
 @asynccontextmanager
 async def open_processor(
     settings: Settings, channels: dict[str, Channel]
 ) -> AsyncIterator[MessageProcessor]:
     engine = create_engine(settings.database_url)
+    sessions = create_session_factory(engine)
     try:
         yield MessageProcessor(
-            sessions=create_session_factory(engine),
+            sessions=sessions,
             channels=channels,
             tenant_slug=settings.tenant_slug,
+            respond=await build_responder(settings, sessions),
         )
     finally:
         await engine.dispose()

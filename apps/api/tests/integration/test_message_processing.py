@@ -9,13 +9,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import bootstrap
+from app.agent.assistant import Reply, Turn
 from app.channels.base import IncomingMessage
 from app.channels.telegram import SECRET_HEADER
 from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
 from app.main import create_app
 from app.models import Conversation, ConversationStatus, Message, MessageRole, Tenant
-from app.services.messages import MessageProcessor
+from app.services.messages import HISTORY_LIMIT, MessageProcessor
 
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -47,6 +49,17 @@ class FakeChannel:
         self.sent.append((chat_id, text))
 
 
+class FakeResponder:
+    """Faz o papel do agente: repete a pergunta e guarda o histórico que recebeu."""
+
+    def __init__(self) -> None:
+        self.histories: list[list[Turn]] = []
+
+    async def __call__(self, tenant: Tenant, history: Sequence[Turn], question: str) -> Reply:
+        self.histories.append(list(history))
+        return Reply(question, "chat", model="falso")
+
+
 def make_message(external_id: str = "1", chat_id: str = "9", text: str = "oi") -> IncomingMessage:
     return IncomingMessage(
         channel="telegram", external_id=external_id, chat_id=chat_id, sender_name="Maria", text=text
@@ -70,8 +83,17 @@ def channel() -> FakeChannel:
 
 
 @pytest.fixture
-def processor(sessions: Sessions, channel: FakeChannel) -> MessageProcessor:
-    return MessageProcessor(sessions, {"telegram": channel}, tenant_slug="negocio-teste")
+def responder() -> FakeResponder:
+    return FakeResponder()
+
+
+@pytest.fixture
+def processor(
+    sessions: Sessions, channel: FakeChannel, responder: FakeResponder
+) -> MessageProcessor:
+    return MessageProcessor(
+        sessions, {"telegram": channel}, tenant_slug="negocio-teste", respond=responder
+    )
 
 
 async def saved_messages(sessions: Sessions) -> Sequence[Message]:
@@ -88,6 +110,7 @@ async def test_salva_a_conversa_e_responde(
     question, reply = await saved_messages(sessions)
     assert (question.role, question.content) == (MessageRole.CUSTOMER, "bom dia")
     assert (reply.role, reply.content) == (MessageRole.BOT, "bom dia")
+    assert (question.model, reply.model) == (None, "falso")
     assert question.processed_at is not None
     assert question.conversation_id == reply.conversation_id
 
@@ -212,8 +235,18 @@ async def test_reenvio_nao_reabre_conversa_encerrada(
 
 
 async def test_webhook_ate_a_resposta_no_modo_de_producao(
-    migrated_url: str, sessions: Sessions, channel: FakeChannel, telegram_texto: dict[str, Any]
+    migrated_url: str,
+    sessions: Sessions,
+    channel: FakeChannel,
+    responder: FakeResponder,
+    telegram_texto: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    async def fake_build(*_: object) -> FakeResponder:
+        return responder
+
+    # Sem isto, a API baixaria o modelo de embedding e montaria o LLM
+    monkeypatch.setattr(bootstrap, "build_responder", fake_build)
     settings = Settings(
         app_env="test",
         queue_backend="inprocess",
@@ -240,3 +273,25 @@ async def test_webhook_ate_a_resposta_no_modo_de_producao(
 
     assert channel.sent == [("987654321", "Oi, qual o horário de funcionamento?")]
     assert len(await saved_messages(sessions)) == 2
+
+
+async def test_agente_recebe_so_o_que_veio_antes_nesta_conversa(
+    processor: MessageProcessor, responder: FakeResponder
+) -> None:
+    await processor.process(make_message("1", chat_id="outro", text="segredo de outro cliente"))
+    await processor.process(make_message("2", text="primeira"))
+    await processor.process(make_message("3", text="segunda"))
+
+    assert responder.histories == [[], [], [Turn(True, "primeira"), Turn(False, "primeira")]]
+
+
+async def test_historico_tem_limite_e_fica_em_ordem(
+    processor: MessageProcessor, responder: FakeResponder
+) -> None:
+    for number in range(8):
+        await processor.process(make_message(str(number), text=f"m{number}"))
+
+    last = responder.histories[-1]
+    assert len(last) == HISTORY_LIMIT
+    assert [turn.text for turn in last[-2:]] == ["m6", "m6"]
+    assert last[0] == Turn(True, "m2")

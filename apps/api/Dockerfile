@@ -32,8 +32,14 @@ COPY app ./app
 COPY alembic.ini ./
 COPY migrations ./migrations
 
+# Onde o modelo de embedding é guardado. Criada aqui para pertencer ao usuário app:
+# um volume novo herda o dono da pasta.
+RUN mkdir -p /app/.cache/fastembed && chown -R app:app /app/.cache
+
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    EMBEDDING_CACHE_DIR=/app/.cache/fastembed \
+    PYDANTIC_AI_NO_BANNER=1
 
 USER app
 EXPOSE 8000

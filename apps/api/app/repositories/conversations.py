@@ -1,6 +1,7 @@
 import uuid
+from collections.abc import Sequence
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -78,7 +79,29 @@ async def add_incoming(
     )
 
 
-def add_reply(session: AsyncSession, conversation: Conversation, content: str) -> None:
+async def recent(
+    session: AsyncSession, conversation_id: uuid.UUID, limit: int
+) -> Sequence[Message]:
+    """As últimas mensagens já tratadas, da mais antiga para a mais nova.
+
+    Uma mensagem do cliente ainda não processada fica de fora: ela vai ser respondida
+    na vez dela, e não faz parte do que veio antes desta.
+    """
+    query = (
+        select(Message)
+        .where(
+            Message.conversation_id == conversation_id,
+            or_(Message.role != MessageRole.CUSTOMER, Message.processed_at.is_not(None)),
+        )
+        .order_by(Message.created_at.desc())
+        .limit(limit)
+    )
+    return (await session.scalars(query)).all()[::-1]
+
+
+def add_reply(
+    session: AsyncSession, conversation: Conversation, content: str, model: str | None
+) -> None:
     session.add(
         Message(
             tenant_id=conversation.tenant_id,
@@ -86,6 +109,7 @@ def add_reply(session: AsyncSession, conversation: Conversation, content: str) -
             channel=conversation.channel,
             role=MessageRole.BOT,
             content=content,
+            model=model,
         )
     )
 
