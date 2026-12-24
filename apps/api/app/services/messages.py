@@ -2,13 +2,16 @@
 
 import logging
 from collections.abc import Awaitable, Callable, Mapping
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agent.assistant import Reply, Turn
 from app.channels.base import Channel, IncomingMessage
-from app.models import ConversationStatus, MessageRole, Tenant
-from app.repositories import conversations, tenants
+from app.models import Conversation, ConversationStatus, HandoffReason, MessageRole, Tenant
+from app.repositories import conversations, handoffs, tenants
+from app.schemas.business import BusinessConfig
+from app.services import handoff
 from app.services.answering import Inquiry
 
 logger = logging.getLogger(__name__)
@@ -16,6 +19,11 @@ logger = logging.getLogger(__name__)
 # Quantas mensagens anteriores o agente recebe. O bastante para entender "e o outro?"
 # sem gastar a cota com a conversa inteira.
 HISTORY_LIMIT = 10
+
+# Acima disso, o cliente recebe um pedido para resumir. Textos enormes gastam a cota e são
+# um jeito comum de tentar confundir o modelo.
+MAX_QUESTION_CHARS = 1000
+TOO_LONG = "Sua mensagem ficou muito longa para mim. Pode resumir em poucas frases?"
 
 Responder = Callable[[Tenant, Inquiry], Awaitable[Reply]]
 
@@ -72,24 +80,58 @@ class MessageProcessor:
             if message.processed_at is not None:
                 return
 
-            if tenant.bot_enabled and conversation.status is ConversationStatus.BOT:
-                previous = await conversations.recent(session, conversation.id, HISTORY_LIMIT)
-                history = [
-                    Turn(from_customer=item.role is MessageRole.CUSTOMER, text=item.content)
-                    for item in previous
-                ]
-                inquiry = Inquiry(
-                    text=incoming.text,
-                    history=history,
-                    channel=incoming.channel,
-                    chat_id=incoming.chat_id,
-                    message_key=incoming.key,
-                    conversation_id=conversation.id,
-                )
-                reply = await self._respond(tenant, inquiry)
-                await self._channels[incoming.channel].send_text(incoming.chat_id, reply.text)
-                conversations.add_reply(session, conversation, reply.text, reply.model)
+            if tenant.bot_enabled:
+                reply = await self._answer(session, tenant, conversation, incoming)
+                if reply is not None:
+                    await self._channels[incoming.channel].send_text(incoming.chat_id, reply.text)
+                    conversations.add_reply(session, conversation, reply.text, reply.model)
 
             await conversations.mark_processed(session, message)
 
         logger.info("mensagem processada: %s", incoming.key)
+
+    async def _answer(
+        self,
+        session: AsyncSession,
+        tenant: Tenant,
+        conversation: Conversation,
+        incoming: IncomingMessage,
+    ) -> Reply | None:
+        """A resposta para esta mensagem, ou None para ficar calado."""
+        if conversation.status is ConversationStatus.HUMAN:
+            if not handoff.is_return_command(incoming.text):
+                return None  # quem responde agora é o atendente
+            await handoffs.finish(session, conversation)
+            return Reply(handoff.WELCOME_BACK, "chat")
+
+        if len(incoming.text) > MAX_QUESTION_CHARS:
+            return Reply(TOO_LONG, "chat")
+
+        if handoff.is_call_command(incoming.text) and tenant.config:
+            # Sem passar pelo LLM: funciona mesmo com todos os modelos fora do ar
+            business = BusinessConfig.from_tenant(tenant.name, tenant.config)
+            reason = HandoffReason.REQUESTED
+            text = handoff.handoff_message(business, datetime.now(UTC), reason)
+            reply = Reply(text, "action", handoff=reason)
+        else:
+            previous = await conversations.recent(session, conversation.id, HISTORY_LIMIT)
+            reply = await self._respond(
+                tenant,
+                Inquiry(
+                    text=incoming.text,
+                    history=[
+                        Turn(
+                            from_customer=item.role is MessageRole.CUSTOMER,
+                            text=item.content[:MAX_QUESTION_CHARS],
+                        )
+                        for item in previous
+                    ],
+                    channel=incoming.channel,
+                    chat_id=incoming.chat_id,
+                    message_key=incoming.key,
+                    conversation_id=conversation.id,
+                ),
+            )
+        if reply.handoff is not None:
+            await handoffs.start(session, conversation, reply.handoff)
+        return reply

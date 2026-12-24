@@ -15,11 +15,28 @@ from app.channels.base import IncomingMessage
 from app.channels.telegram import SECRET_HEADER
 from app.core.config import Settings
 from app.main import create_app
-from app.models import Conversation, ConversationStatus, Message, MessageRole, Tenant
+from app.models import (
+    Conversation,
+    ConversationStatus,
+    Handoff,
+    HandoffReason,
+    Message,
+    MessageRole,
+    Tenant,
+)
 from app.services.answering import Inquiry
-from app.services.messages import HISTORY_LIMIT, MessageProcessor
+from app.services.handoff import WELCOME_BACK
+from app.services.messages import HISTORY_LIMIT, MAX_QUESTION_CHARS, TOO_LONG, MessageProcessor
 
 Sessions = async_sessionmaker[AsyncSession]
+
+
+CONFIG: dict[str, Any] = {
+    "description": "um negócio",
+    "tone": "Direto",
+    "timezone": "America/Sao_Paulo",
+    "human_support_hours": [{"days": ["seg"], "opens": "09:00", "closes": "18:00"}],
+}
 
 
 class FakeChannel:
@@ -54,10 +71,11 @@ class FakeResponder:
 
     def __init__(self) -> None:
         self.inquiries: list[Inquiry] = []
+        self.handoff: HandoffReason | None = None
 
     async def __call__(self, tenant: Tenant, inquiry: Inquiry) -> Reply:
         self.inquiries.append(inquiry)
-        return Reply(inquiry.text, "chat", model="falso")
+        return Reply(inquiry.text, "chat", model="falso", handoff=self.handoff)
 
     @property
     def histories(self) -> list[list[Turn]]:
@@ -303,3 +321,72 @@ async def test_agente_sabe_de_quem_e_a_mensagem(
         "telegram:77",
     )
     assert inquiry.conversation_id == question.conversation_id
+
+
+# --- atendente ---
+
+
+async def open_handoffs(sessions: Sessions) -> list[HandoffReason]:
+    async with sessions() as session:
+        query = select(Handoff.reason).where(Handoff.resolved_at.is_(None))
+        return list((await session.scalars(query)).all())
+
+
+async def test_repasse_cala_o_bot_ate_o_cliente_voltar(
+    processor: MessageProcessor, channel: FakeChannel, responder: FakeResponder, sessions: Sessions
+) -> None:
+    responder.handoff = HandoffReason.UPSET
+    await processor.process(make_message("1", text="que absurdo"))
+    assert await open_handoffs(sessions) == [HandoffReason.UPSET]
+
+    responder.handoff = None
+    await processor.process(make_message("2", text="tem alguém aí?"))
+    assert len(channel.sent) == 1
+
+    await processor.process(make_message("3", text="Voltar"))
+    assert channel.sent[-1] == ("9", WELCOME_BACK)
+    assert await open_handoffs(sessions) == []
+
+    await processor.process(make_message("4", text="abre hoje?"))
+    assert channel.sent[-1] == ("9", "abre hoje?")
+
+
+async def test_pedir_atendente_funciona_sem_llm(
+    processor: MessageProcessor, channel: FakeChannel, responder: FakeResponder, sessions: Sessions
+) -> None:
+    async with sessions.begin() as session:
+        session.add(Tenant(slug="negocio-teste", name="Negócio", config=CONFIG))
+
+    await processor.process(make_message(text="Atendente"))
+
+    assert responder.inquiries == []
+    # O começo depende do dia e da hora; a dica de volta aparece sempre
+    assert 'escreva "voltar"' in channel.sent[0][1]
+    assert await open_handoffs(sessions) == [HandoffReason.REQUESTED]
+
+
+async def test_repasse_reprocessado_nao_cria_outro_pedido(
+    processor: MessageProcessor, channel: FakeChannel, responder: FakeResponder, sessions: Sessions
+) -> None:
+    responder.handoff = HandoffReason.REQUESTED
+    channel.fail_next = True
+    with pytest.raises(RuntimeError):
+        await processor.process(make_message())
+    # O cliente não foi avisado, então nada pode ter mudado
+    assert await open_handoffs(sessions) == []
+
+    await processor.process(make_message())
+    await processor.process(make_message())
+
+    assert await open_handoffs(sessions) == [HandoffReason.REQUESTED]
+
+
+async def test_mensagem_enorme_nao_chega_ao_llm(
+    processor: MessageProcessor, channel: FakeChannel, responder: FakeResponder
+) -> None:
+    await processor.process(make_message("1", text="a" * (MAX_QUESTION_CHARS + 1)))
+    await processor.process(make_message("2", text="oi"))
+
+    assert channel.sent[0] == ("9", TOO_LONG)
+    (inquiry,) = responder.inquiries
+    assert all(len(turn.text) <= MAX_QUESTION_CHARS for turn in inquiry.history)

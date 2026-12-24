@@ -48,6 +48,8 @@ async def main() -> None:
                 ),
             )
             print(f"\nbot> {reply.text}\n     [{reply.kind}, {reply.model or 'mensagem fixa'}]")
+            if reply.handoff:
+                print("     No Telegram, o bot ficaria calado agora. Aqui a conversa continua.")
             history += [Turn(True, question), Turn(False, reply.text)]
     finally:
         await engine.dispose()

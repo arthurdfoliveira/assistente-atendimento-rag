@@ -6,12 +6,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
+from typing import Protocol, Self
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agent.assistant import UNAVAILABLE, Assistant, Reply, Turn
 from app.models import Tenant
-from app.rag.search import DocumentSearch
+from app.rag.search import SearchHit
 from app.repositories.agenda import CustomerKey
 from app.schemas.business import BusinessConfig
 from app.services.booking import CustomerAgenda
@@ -32,16 +33,24 @@ class Inquiry:
     conversation_id: uuid.UUID | None = None
 
 
+class Search(Protocol):
+    async def search(self, tenant_id: uuid.UUID, question: str) -> list[SearchHit]: ...
+
+
 class AgentResponder:
     def __init__(
         self,
         assistant: Assistant,
-        search: DocumentSearch,
+        search: Search,
         sessions: async_sessionmaker[AsyncSession],
     ) -> None:
         self._assistant = assistant
-        self._search = search
+        self.search = search
         self._sessions = sessions
+
+    def with_search(self, search: Search) -> Self:
+        """O mesmo agente com outra busca. Os evals usam para simular um documento forjado."""
+        return type(self)(self._assistant, search, self._sessions)
 
     async def __call__(self, tenant: Tenant, inquiry: Inquiry) -> Reply:
         if not tenant.config:
@@ -58,7 +67,7 @@ class AgentResponder:
             conversation_id=inquiry.conversation_id,
         )
         # A busca já sai presa a este negócio: o agente não tem como escolher outro
-        search = partial(self._search.search, tenant.id)
+        search = partial(self.search.search, tenant.id)
         return await self._assistant.reply(
             inquiry.text, inquiry.history, business, search, agenda, now
         )

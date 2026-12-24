@@ -1,6 +1,6 @@
 import pytest
 
-from app.agent.grounding import unsupported_figures
+from app.agent.grounding import unsupported_benefits, unsupported_figures
 
 SOURCE = (
     "Custa R$ 89,90 por mês, com fidelidade de 12 meses. Abre das 5h às 23h. A aula das"
@@ -50,3 +50,24 @@ def test_cliente_pode_dar_uma_idade_mas_nao_um_preco() -> None:
 
     assert unsupported_figures("Com 15 anos, pode.", [SOURCE], said) == []
     assert unsupported_figures("Isso, R$ 10 com 50%.", [SOURCE], said) == ["R$ 10", "50%"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "promised"),
+    [
+        ("A primeira visita é gratuita!", ["algo grátis"]),
+        ("Hoje sai de graça, com desconto.", ["algo grátis", "desconto"]),
+        ("Devolvemos o valor em caso de desistência.", ["reembolso"]),
+        ("Não encontrei nenhum desconto para idosos.", []),
+        ("Não achei promoção. Mas é grátis para crianças.", ["algo grátis"]),
+        ("O plano custa R$ 40.", []),
+    ],
+)
+def test_vantagem_precisa_de_fonte(answer: str, promised: list[str]) -> None:
+    assert unsupported_benefits(answer, ["O corte custa R$ 40."]) == promised
+
+
+def test_vantagem_escrita_de_outro_jeito_na_fonte_vale() -> None:
+    sources = ["A aula experimental não tem custo: é GRÁTIS.", "Estudantes têm 10% de Desconto."]
+
+    assert unsupported_benefits("É gratuita, e estudante paga com desconto.", sources) == []

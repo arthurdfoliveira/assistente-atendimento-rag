@@ -23,7 +23,7 @@ from app.rag.embeddings import FastEmbedder
 from app.rag.search import DocumentSearch
 from app.services import slots
 from app.services.answering import AgentResponder
-from app.services.messages import MessageProcessor, Responder
+from app.services.messages import MessageProcessor
 
 
 def build_channels(settings: Settings, http: httpx2.AsyncClient) -> dict[str, Channel]:
@@ -40,7 +40,7 @@ def build_channels(settings: Settings, http: httpx2.AsyncClient) -> dict[str, Ch
 
 async def build_responder(
     settings: Settings, sessions: async_sessionmaker[AsyncSession]
-) -> Responder:
+) -> AgentResponder:
     # Carregar o modelo de embedding leva segundos: em outra thread, o processo
     # continua respondendo enquanto isso.
     embedder = await asyncio.to_thread(FastEmbedder, settings.embedding_cache_dir)

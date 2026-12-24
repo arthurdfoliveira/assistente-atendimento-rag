@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
+from app.core.text import normalize
+
 Kind = Literal["money", "percent", "time", "plain"]
 
 NUMBER = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?"
@@ -89,6 +91,32 @@ def unsupported_figures(
         figure.text
         for figure in find_figures(answer)
         if not any(figure.matches(known) for known in allowed)
+    ]
+
+
+# Vantagens que o bot não pode prometer por conta própria. Os termos já vêm normalizados.
+BENEFITS = {
+    "algo grátis": re.compile(
+        r"\b(gratis|gratuit\w+|de graca|cortesia|sem custo|sem taxa|isent\w+|isencao|brinde)\b"
+    ),
+    "desconto": re.compile(r"\b(descont\w+|promoc\w+|cupom)\b"),
+    "reembolso": re.compile(r"\b(reembols\w+|dinheiro de volta|valor de volta|devolv\w+)\b"),
+}
+NEGATION = re.compile(r"\b(nao|nem|nenhum\w*|sem informac\w+)\b")
+
+
+def unsupported_benefits(answer: str, sources: Iterable[str]) -> list[str]:
+    """As vantagens que a resposta promete e nenhuma fonte menciona.
+
+    Frases negativas ficam de fora: "não encontrei desconto" não promete nada.
+    """
+    known = normalize(" ".join(sources))
+    sentences = [normalize(sentence) for sentence in re.split(r"[.!?\n]+", answer)]
+    return [
+        name
+        for name, pattern in BENEFITS.items()
+        if not pattern.search(known)
+        and any(pattern.search(item) and not NEGATION.search(item) for item in sentences)
     ]
 
 

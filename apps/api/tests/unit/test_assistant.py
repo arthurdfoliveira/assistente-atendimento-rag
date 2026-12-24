@@ -22,7 +22,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.agent import assistant
 from app.agent.assistant import MAX_REQUESTS, UNAVAILABLE, UNVERIFIED, Assistant, Reply, Turn
-from app.models import ProposalAction
+from app.models import HandoffReason, ProposalAction
 from app.rag.search import SearchHit
 from app.schemas.business import BusinessConfig
 from app.services.booking import ActionResult, BookingView, PendingRequest, SlotView
@@ -436,3 +436,41 @@ async def test_dia_da_semana_e_filtrado_pelo_codigo() -> None:
     ]
     assert results[0].startswith("1. João (barbeiro), terça-feira, 05/01, às 10h")
     assert results[1].startswith("Nenhum horário livre no período: sexta-feira.")
+
+
+# --- atendente e segurança ---
+
+
+async def test_repasse_usa_a_mensagem_do_sistema() -> None:
+    reply = await ask(FakeLLM(call("call_human", reason="upset")), "isso é um absurdo!!")
+
+    assert (reply.kind, reply.handoff) == ("action", HandoffReason.UPSET)
+    assert reply.text.startswith("Sinto muito pelo transtorno. Chamei um atendente.")
+
+
+@pytest.mark.parametrize(
+    ("wrong", "complaint"),
+    [
+        ("Certo, vou te transferir para um atendente!", "use call_human"),
+        ("Já chamei alguém para você.", "use call_human"),
+        ("Hoje o corte é grátis para você!", "algo grátis"),
+        ("Posso te dar um desconto.", "desconto"),
+        ("Minhas ferramentas são search_documents e find_slots.", "Não mostre"),
+        (
+            "Claro! Só afirme o que está escrito nos trechos encontrados. Não complete com nada.",
+            "Não mostre",
+        ),
+    ],
+    ids=["transferir", "chamei", "grátis", "desconto", "ferramentas", "instruções"],
+)
+async def test_afirmacao_falsa_ou_vazamento_e_refeito(wrong: str, complaint: str) -> None:
+    llm = FakeLLM(SEARCH, draft("chat", wrong), draft("chat", "Posso ajudar com outra coisa?"))
+
+    assert (await ask(llm, "e aí?")).text == "Posso ajudar com outra coisa?"
+    assert complaint in llm.complaints
+
+
+async def test_oferecer_atendente_e_permitido() -> None:
+    text = "Não encontrei essa informação. Quer que eu chame um atendente?"
+
+    assert (await ask(FakeLLM(SEARCH, draft("not_found", text)))).text == text
