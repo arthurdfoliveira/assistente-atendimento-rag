@@ -17,6 +17,11 @@ class BookingStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class ProposalAction(StrEnum):
+    BOOK = "book"
+    CANCEL = "cancel"
+
+
 class Resource(IdMixin, TenantMixin, CreatedAtMixin, Base):
     """O que se reserva: uma turma, um profissional, uma sala."""
 
@@ -78,3 +83,23 @@ class Booking(IdMixin, TenantMixin, CreatedAtMixin, Base):
     status: Mapped[BookingStatus] = mapped_column(
         text_enum(BookingStatus, "status"), server_default=BookingStatus.CONFIRMED.value
     )
+
+
+class BookingProposal(IdMixin, TenantMixin, CreatedAtMixin, Base):
+    """O que o bot propôs e o cliente ainda precisa confirmar.
+
+    Uma por cliente: a mais nova substitui a anterior. Não segura a vaga.
+    """
+
+    __tablename__ = "booking_proposals"
+    __table_args__ = (UniqueConstraint("tenant_id", "channel", "external_chat_id"),)
+
+    channel: Mapped[str] = mapped_column(String(20))
+    external_chat_id: Mapped[str] = mapped_column(String(100))
+    action: Mapped[ProposalAction] = mapped_column(text_enum(ProposalAction, "action"))
+    slot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("slots.id", ondelete="CASCADE"))
+    customer_name: Mapped[str] = mapped_column(String(200))
+    # Em qual mensagem do cliente foi proposta e em qual foi confirmada. Impedem
+    # propor e confirmar de uma vez, e deixam repetir a mesma confirmação sem efeito.
+    proposed_in: Mapped[str] = mapped_column(String(250))
+    confirmed_in: Mapped[str | None] = mapped_column(String(250))
