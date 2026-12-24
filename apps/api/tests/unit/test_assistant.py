@@ -474,3 +474,17 @@ async def test_oferecer_atendente_e_permitido() -> None:
     text = "Não encontrei essa informação. Quer que eu chame um atendente?"
 
     assert (await ask(FakeLLM(SEARCH, draft("not_found", text)))).text == text
+
+
+async def test_buscas_tem_teto_por_mensagem() -> None:
+    llm = FakeLLM(*[SEARCH] * 4, draft("not_found", "Não encontrei."))
+
+    assert (await ask(llm)).text == "Não encontrei."
+    results = [
+        str(part.content)
+        for message in llm.requests[-1]
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, ToolReturnPart) and part.tool_name == "search_documents"
+    ]
+    assert ["já procurou" in result for result in results] == [False, False, False, True]

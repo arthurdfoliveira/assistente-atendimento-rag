@@ -89,6 +89,7 @@ UNAVAILABLE = (
 # Uma resposta normal usa 2 ou 3 chamadas. O limite impede que um laço do modelo gaste
 # a cota do dia.
 MAX_REQUESTS = 7
+MAX_SEARCHES = 3
 MAX_SLOTS_SHOWN = 40
 MAX_ALTERNATIVES = 5
 TIMEOUT_SECONDS = 40
@@ -156,7 +157,7 @@ class Deps:
     # O que o cliente já disse: números daqui podem ser repetidos (idade, horário)
     customer_texts: list[str]
     found: list[SearchHit] = field(default_factory=list)
-    searched: bool = False
+    searches: int = 0
     slots: list[SlotView] = field(default_factory=list)
     bookings: list[BookingView] | None = None
     # O que a agenda respondeu: também vale como fonte dos números
@@ -252,7 +253,10 @@ async def search_documents(ctx: RunContext[Deps], query: str) -> str:
             do que foi dito antes ("e o outro?"), inclua o assunto.
     """
     deps = ctx.deps
-    deps.searched = True
+    deps.searches += 1
+    if deps.searches > MAX_SEARCHES:
+        # Sem este freio, o modelo reformula a mesma pergunta até esgotar as chamadas
+        return "Você já procurou o bastante. Responda com o que encontrou ou use not_found."
     lines = []
     for hit in await deps.search(query):
         if hit not in deps.found:
@@ -332,7 +336,7 @@ def check_grounding(ctx: RunContext[Deps], draft: Output) -> Output:
     deps = ctx.deps
     if draft.kind == "schedule" and not deps.agenda_texts:
         raise _redo("sem agenda", "Use find_slots ou my_bookings antes de falar da agenda.")
-    if draft.kind in ("answer", "not_found") and not (deps.searched or deps.agenda_texts):
+    if draft.kind in ("answer", "not_found") and not (deps.searches or deps.agenda_texts):
         raise _redo("sem busca", "Use search_documents antes de responder.")
     if deps.bookings is None and FALSE_CLAIM.search(draft.text):
         raise _redo(
