@@ -1,12 +1,11 @@
 """Busca híbrida no Postgres real, com vetores escolhidos à mão."""
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import Sequence
 
 import pytest
-from sqlalchemy import text, update
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.database import create_engine, create_session_factory
 from app.models import EMBEDDING_DIM, Document, DocumentStatus, Tenant
 from app.rag.search import DocumentSearch, rank
 from app.repositories import documents
@@ -36,15 +35,6 @@ CHUNKS = [
     ("Aceitamos Pix e cartão.", vector(0.0, 1.0)),
     ("A musculação é livre às 18h.", vector(0.1, 1.0)),
 ]
-
-
-@pytest.fixture
-async def sessions(migrated_url: str) -> AsyncIterator[Sessions]:
-    engine = create_engine(migrated_url)
-    yield create_session_factory(engine)
-    async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE tenants CASCADE"))
-    await engine.dispose()
 
 
 async def add_tenant(

@@ -10,10 +10,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from testcontainers.community.postgres import PostgresContainer
 
+from app.core.database import create_engine, create_session_factory
 from app.models import Tenant
 
 API_DIR = Path(__file__).parents[2]
@@ -59,3 +61,13 @@ async def tenant(session: AsyncSession) -> Tenant:
     session.add(tenant)
     await session.flush()
     return tenant
+
+
+@pytest.fixture
+async def sessions(migrated_url: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Para código que abre as próprias transações: grava de verdade e apaga no fim."""
+    engine = create_engine(migrated_url)
+    yield create_session_factory(engine)
+    async with engine.begin() as connection:
+        await connection.execute(text("TRUNCATE tenants CASCADE"))
+    await engine.dispose()

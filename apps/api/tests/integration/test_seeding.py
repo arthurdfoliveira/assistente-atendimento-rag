@@ -1,13 +1,12 @@
 """Seed e ingestão contra o Postgres real, com um embedding falso e previsível."""
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.database import create_engine, create_session_factory
 from app.models import (
     EMBEDDING_DIM,
     Booking,
@@ -89,15 +88,6 @@ class Workspace:
     async def resources(self) -> dict[str, Resource]:
         async with self.sessions() as session:
             return {item.name: item for item in await session.scalars(select(Resource))}
-
-
-@pytest.fixture
-async def sessions(migrated_url: str) -> AsyncIterator[Sessions]:
-    engine = create_engine(migrated_url)
-    yield create_session_factory(engine)
-    async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE tenants CASCADE"))
-    await engine.dispose()
 
 
 @pytest.fixture
