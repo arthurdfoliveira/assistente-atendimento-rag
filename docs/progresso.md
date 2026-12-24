@@ -323,7 +323,7 @@ rodada completa** depois das correções: a cota do dia acabou.
 
 - [ ] **Próxima: sessão 9 (Dia 9),** painel: login, upload e lista de conversas.
 - [ ] Rodar `make evals` completo com a cota renovada.
-- [ ] Testar no Telegram: pedir atendente, silêncio e "voltar".
+- [x] Repasse testado pelo Arthur em 2026-12-24.
 
 ---
 
