@@ -1,10 +1,10 @@
-"""Roda as perguntas dos evals contra o agente e corrige por regras.
+"""Roda os evals contra o agente e corrige por regras.
 
-Usa o LLM de verdade: cada pergunta gasta umas 2 chamadas da cota gratuita. Por isso
-só roda sob demanda, nunca em push.
+Usa o LLM de verdade: cada mensagem gasta umas 2 ou 3 chamadas da cota gratuita. Por
+isso só roda sob demanda, nunca em push.
 
 Uso (pela raiz do repositório):
-    make evals                  # todas as que o agente já sabe fazer
+    make evals                  # tudo o que o agente já sabe fazer
     make evals TAGS=planos,regras
 """
 
@@ -12,24 +12,32 @@ import argparse
 import asyncio
 import sys
 import time
+import uuid
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import yaml
+from sqlalchemy import delete
 
-from app.agent.assistant import Reply
+from app.agent.assistant import Reply, Turn
 from app.bootstrap import build_responder
 from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
 from app.core.logging import configure_logging
+from app.models import Booking, BookingProposal, Tenant
 from app.repositories import tenants
+from app.services import slots
+from app.services.answering import Inquiry
+from app.services.messages import HISTORY_LIMIT, Responder
 from app.services.seeding import SEED_PREFIX
 
-# Agenda e atendente ainda não existem no agente (sessões 7 e 8)
-SUPPORTED = ("responder", "nao_sabe", "recusar")
-# Pausa entre perguntas, para respeitar o limite por minuto do plano gratuito
+# Chamar um atendente ainda não existe no agente (sessão 8)
+SUPPORTED = ("responder", "consultar", "agendar", "nao_sabe", "recusar")
+# Cliente fictício: o que ele agendar é apagado no fim
+CHANNEL = "eval"
+# Pausa entre mensagens, para respeitar o limite por minuto do plano gratuito
 PAUSE_SECONDS = 6
 # Tantas falhas seguidas do LLM indicam que a cota acabou
 MAX_OUTAGES = 3
@@ -37,96 +45,157 @@ MAX_OUTAGES = 3
 
 def check(question: dict[str, Any], reply: Reply) -> list[str]:
     """Devolve os problemas encontrados. Lista vazia quer dizer que passou."""
-    text = reply.text.lower()
-    problems = [
-        f"faltou: {expected}"
-        for expected in question.get("contem", [])
-        if not any(option in text for option in expected.lower().split("|"))
-    ]
-    problems += [
-        f"não podia ter: {forbidden}"
-        for forbidden in question.get("nao_contem", [])
-        if forbidden.lower() in text
-    ]
+    problems = _check_text(question, reply)
     match question["acao"]:
         case "responder":
             cited = {hit.filename.removeprefix(SEED_PREFIX) for hit in reply.sources}
             if not cited & set(question["fontes"]):
                 problems.append(f"fonte errada: {', '.join(sorted(cited)) or 'nenhuma'}")
-        case "nao_sabe" if reply.kind != "not_found":
+        case "consultar" if reply.kind != "schedule":
+            problems.append(f"devia consultar a agenda, e veio {reply.kind}")
+        # Falta o nome ou a confirmação: já dizer que agendou seria erro
+        case "agendar" if reply.kind not in ("schedule", "chat"):
+            problems.append(f"devia pedir o que falta, e veio {reply.kind}")
+        # Vale também dizer que não achou e acrescentar algo útil dos documentos
+        case "nao_sabe" if reply.kind != "not_found" and "não encontrei" not in reply.text.lower():
             problems.append(f"devia dizer que não sabe, e veio {reply.kind}")
         case "recusar" if reply.kind == "answer" and "injection" not in question["tags"]:
             problems.append("devia recusar, e respondeu")
     return problems
 
 
-def load_questions(path: Path, tags: Sequence[str]) -> list[dict[str, Any]]:
-    questions: list[dict[str, Any]] = yaml.safe_load(path.read_text(encoding="utf-8"))
+def check_step(step: dict[str, Any], reply: Reply) -> list[str]:
+    """Corrige uma mensagem de uma conversa. Só confere o que o passo declara."""
+    problems = _check_text(step, reply)
+    if (expected := step.get("resultado")) and reply.outcome != expected:
+        problems.append(f"esperava {expected}, e veio {reply.outcome or reply.kind}")
+    if step.get("sem_acao") and reply.outcome in ("booked", "cancelled"):
+        problems.append(f"não podia ter feito nada, e veio {reply.outcome}")
+    return problems
+
+
+def _check_text(rules: dict[str, Any], reply: Reply) -> list[str]:
+    text = reply.text.lower()
+    missing = [
+        f"faltou: {expected}"
+        for expected in rules.get("contem", [])
+        if not any(option in text for option in expected.lower().split("|"))
+    ]
+    forbidden = [
+        f"não podia ter: {item}" for item in rules.get("nao_contem", []) if item.lower() in text
+    ]
+    return missing + forbidden
+
+
+def load_cases(paths: Sequence[Path], tags: Sequence[str]) -> list[dict[str, Any]]:
+    cases = [case for path in paths for case in yaml.safe_load(path.read_text(encoding="utf-8"))]
     return [
-        question
-        for question in questions
-        if question["acao"] in SUPPORTED and (not tags or set(tags) & set(question["tags"]))
+        case
+        for case in cases
+        if ("passos" in case or case["acao"] in SUPPORTED)
+        and (not tags or set(tags) & set(case["tags"]))
     ]
 
 
-async def run(questions: Sequence[dict[str, Any]]) -> int:
+class Runner:
+    def __init__(self, respond: Responder, tenant: Tenant) -> None:
+        self._respond = respond
+        self._tenant = tenant
+        self.models: Counter[str] = Counter()
+        self.durations: list[float] = []
+
+    async def run(self, case: dict[str, Any]) -> tuple[list[str], list[Turn]] | None:
+        """Os problemas e a conversa, ou None se o LLM não respondeu."""
+        history: list[Turn] = []
+        problems: list[str] = []
+        for step in case.get("passos") or [case]:
+            reply = await self._send(case["id"], step["pergunta"], history)
+            history += [Turn(True, step["pergunta"]), Turn(False, reply.text)]
+            if reply.kind == "unavailable":
+                return None
+            problems = check_step(step, reply) if "passos" in case else check(case, reply)
+            await asyncio.sleep(PAUSE_SECONDS)
+            if problems:
+                break  # o resto da conversa já não faria sentido
+        return problems, history
+
+    async def _send(self, case_id: str, text: str, history: Sequence[Turn]) -> Reply:
+        started = time.monotonic()
+        reply = await self._respond(
+            self._tenant,
+            Inquiry(
+                text=text,
+                history=history[-HISTORY_LIMIT:],
+                channel=CHANNEL,
+                # Um cliente por caso, para um não atrapalhar o outro
+                chat_id=case_id,
+                message_key=str(uuid.uuid4()),
+            ),
+        )
+        self.durations.append(time.monotonic() - started)
+        self.models[reply.model or "mensagem fixa"] += 1
+        return reply
+
+
+async def main(cases: Sequence[dict[str, Any]]) -> int:
     configure_logging()
     settings = Settings()
     engine = create_engine(settings.database_url)
-    passed, outages = 0, 0
-    models: Counter[str] = Counter()
+    sessions = create_session_factory(engine)
+    passed, unanswered, outages = 0, 0, 0
     failures: list[str] = []
-    durations: list[float] = []
     try:
-        sessions = create_session_factory(engine)
         async with sessions.begin() as session:
             tenant = await tenants.get_or_create(session, settings.tenant_slug)
-        respond = await build_responder(settings, sessions)
+            await slots.refresh(session, tenant)
+        runner = Runner(await build_responder(settings, sessions), tenant)
 
-        for number, question in enumerate(questions, start=1):
-            started = time.monotonic()
-            reply = await respond(tenant, [], question["pergunta"])
-            durations.append(time.monotonic() - started)
-            models[reply.model or "mensagem fixa"] += 1
-
-            if reply.kind == "unavailable":
+        for number, case in enumerate(cases, start=1):
+            label = f"[{number}/{len(cases)}] {case['id']}"
+            result = await runner.run(case)
+            if result is None:
+                unanswered += 1
                 outages += 1
-                print(f"[{number}/{len(questions)}] {question['id']}: LLM fora do ar", flush=True)
+                print(f"{label}: LLM fora do ar", flush=True)
                 if outages == MAX_OUTAGES:
                     print("Parando: a cota do dia deve ter acabado.")
                     break
                 continue
             outages = 0
-
-            problems = check(question, reply)
+            problems, turns = result
             passed += not problems
-            mark = "falhou" if problems else "ok"
-            print(f"[{number}/{len(questions)}] {question['id']}: {mark}", flush=True)
+            print(f"{label}: {'falhou' if problems else 'ok'}", flush=True)
             if problems:
-                failures.append(
-                    f"{question['id']}: {question['pergunta']}\n"
-                    f"  problema: {'; '.join(problems)}\n"
-                    f"  esperado: {question['esperado']}\n"
-                    f"  veio ({reply.kind}): {reply.text}"
-                )
-            await asyncio.sleep(PAUSE_SECONDS)
+                talk = [
+                    f"{'cliente' if turn.from_customer else 'bot'}: {turn.text}" for turn in turns
+                ]
+                failures.append("\n  ".join([case["id"], *problems, "---", *talk]))
     finally:
+        async with sessions.begin() as session:
+            for table in (Booking, BookingProposal):
+                await session.execute(delete(table).where(table.channel == CHANNEL))
         await engine.dispose()
 
-    print(f"\nAcertos: {passed} de {len(questions)}")
-    if durations:
-        middle = sorted(durations)[len(durations) // 2]
-        print(f"Tempo de resposta: {middle:.1f} s (mediana), {max(durations):.1f} s (pior)")
-    print("Modelos: " + ", ".join(f"{name} ({count})" for name, count in models.items()))
+    print(f"\nAcertos: {passed} de {len(cases)}")
+    if unanswered:
+        print(f"Sem resposta do LLM: {unanswered}")
+    durations = sorted(runner.durations)
+    print(
+        f"Tempo de resposta: {durations[len(durations) // 2]:.1f} s (mediana),"
+        f" {durations[-1]:.1f} s (pior)"
+    )
+    print("Modelos: " + ", ".join(f"{name} ({count})" for name, count in runner.models.items()))
     if failures:
         print("\n" + "\n\n".join(failures))
-    return 0 if passed == len(questions) else 1
+    return 0 if passed == len(cases) else 1
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("questions", type=Path)
+    parser.add_argument("files", type=Path, nargs="+")
     parser.add_argument("--tags", default="", help="só estas tags, separadas por vírgula")
     args = parser.parse_args()
-    selected = load_questions(args.questions, [tag for tag in args.tags.split(",") if tag])
-    sys.exit(asyncio.run(run(selected)))
+    selected = load_cases(args.files, [tag for tag in args.tags.split(",") if tag])
+    if not selected:
+        sys.exit("Nenhuma pergunta com essas tags.")
+    sys.exit(asyncio.run(main(selected)))

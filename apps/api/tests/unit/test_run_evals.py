@@ -4,7 +4,7 @@ import pytest
 
 from app.agent.assistant import Reply, ReplyKind
 from app.rag.search import SearchHit
-from scripts.run_evals import check
+from scripts.run_evals import check, check_step
 
 ANSWER = {"acao": "responder", "tags": ["x"], "fontes": ["precos.md"], "contem": ["40|quarenta"]}
 
@@ -36,3 +36,18 @@ def make_reply(text: str, kind: ReplyKind = "answer", filename: str = "seed/prec
 )
 def test_correcao(question: dict[str, Any], reply: Reply, problems: int) -> None:
     assert len(check(question, reply)) == problems
+
+
+@pytest.mark.parametrize(
+    ("step", "reply", "problems"),
+    [
+        ({"resultado": "booked"}, Reply("ok", "action", outcome="booked"), 0),
+        ({"resultado": "booked"}, Reply("ok", "action", outcome="refused"), 1),
+        ({"resultado": "booked", "contem": ["yoga"]}, Reply("Vou ver", "chat"), 2),
+        ({"sem_acao": True}, Reply("Certo", "chat"), 0),
+        ({"sem_acao": True}, Reply("ok", "action", outcome="cancelled"), 1),
+        ({}, Reply("Qualquer coisa", "chat"), 0),
+    ],
+)
+def test_correcao_de_um_passo(step: dict[str, Any], reply: Reply, problems: int) -> None:
+    assert len(check_step(step, reply)) == problems
