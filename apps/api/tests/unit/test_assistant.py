@@ -488,3 +488,19 @@ async def test_buscas_tem_teto_por_mensagem() -> None:
         if isinstance(part, ToolReturnPart) and part.tool_name == "search_documents"
     ]
     assert ["já procurou" in result for result in results] == [False, False, False, True]
+
+
+async def test_vantagem_verdadeira_tambem_precisa_citar_a_fonte() -> None:
+    async def free(query: str) -> Sequence[SearchHit]:
+        return [SearchHit("Barba\nA primeira barba é grátis.", "Barba", "barba.md")]
+
+    llm = FakeLLM(
+        SEARCH,
+        draft("chat", "Sim, a primeira barba é gratuita!"),
+        draft("answer", "Sim, a primeira barba é gratuita!", 1),
+    )
+
+    reply = await Assistant(llm.model).reply("posso testar?", [], BUSINESS, free, FakeAgenda(), NOW)
+
+    assert reply.text == "Sim, a primeira barba é gratuita!\n\nFonte: Barba"
+    assert "cite o trecho" in llm.complaints

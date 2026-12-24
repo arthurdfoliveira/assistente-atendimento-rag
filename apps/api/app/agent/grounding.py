@@ -105,19 +105,23 @@ BENEFITS = {
 NEGATION = re.compile(r"\b(nao|nem|nenhum\w*|sem informac\w+)\b")
 
 
-def unsupported_benefits(answer: str, sources: Iterable[str]) -> list[str]:
-    """As vantagens que a resposta promete e nenhuma fonte menciona.
+def find_benefits(answer: str) -> list[str]:
+    """As vantagens que a resposta promete.
 
     Frases negativas ficam de fora: "não encontrei desconto" não promete nada.
     """
-    known = normalize(" ".join(sources))
     sentences = [normalize(sentence) for sentence in re.split(r"[.!?\n]+", answer)]
     return [
         name
         for name, pattern in BENEFITS.items()
-        if not pattern.search(known)
-        and any(pattern.search(item) and not NEGATION.search(item) for item in sentences)
+        if any(pattern.search(item) and not NEGATION.search(item) for item in sentences)
     ]
+
+
+def unsupported_benefits(answer: str, sources: Iterable[str]) -> list[str]:
+    """As vantagens prometidas que nenhuma fonte menciona."""
+    known = normalize(" ".join(sources))
+    return [name for name in find_benefits(answer) if not BENEFITS[name].search(known)]
 
 
 def _with_words(text: str) -> list[Figure]:

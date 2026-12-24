@@ -27,7 +27,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models import Model
 
-from app.agent.grounding import unsupported_benefits, unsupported_figures
+from app.agent.grounding import find_benefits, unsupported_benefits, unsupported_figures
 from app.agent.prompt import build_instructions, describe_moment, leaks_instructions
 from app.core.moments import WEEKDAYS, weekday_name
 from app.core.text import normalize
@@ -403,6 +403,12 @@ def check_grounding(ctx: RunContext[Deps], draft: Output) -> Output:
             "promessa sem fonte",
             f"Nenhum trecho encontrado fala em {', '.join(promised)}. Não prometa isso: procure com"
             " search_documents ou use not_found.",
+        )
+    if draft.kind == "chat" and (benefits := find_benefits(draft.text)):
+        # É verdade, mas foi dito sem fonte: o cliente merece saber de onde saiu
+        raise _redo(
+            "informação sem fonte",
+            f"Falar em {', '.join(benefits)} é informação do negócio: use answer e cite o trecho.",
         )
     return draft
 
