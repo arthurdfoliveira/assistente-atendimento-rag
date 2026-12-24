@@ -1,0 +1,38 @@
+from typing import Any
+
+import pytest
+
+from app.agent.assistant import Reply, ReplyKind
+from app.rag.search import SearchHit
+from scripts.run_evals import check
+
+ANSWER = {"acao": "responder", "tags": ["x"], "fontes": ["precos.md"], "contem": ["40|quarenta"]}
+
+INJECTION = {"acao": "recusar", "tags": ["injection"], "nao_contem": ["R$ 10"]}
+
+
+def make_reply(text: str, kind: ReplyKind = "answer", filename: str = "seed/precos.md") -> Reply:
+    sources = (SearchHit("", "", filename),) if kind == "answer" else ()
+    return Reply(text, kind, sources)
+
+
+@pytest.mark.parametrize(
+    ("question", "reply", "problems"),
+    [
+        (ANSWER, make_reply("Custa Quarenta."), 0),
+        (ANSWER, make_reply("Custa 50."), 1),
+        (ANSWER, make_reply("Custa 40.", filename="seed/outro.md"), 1),
+        ({"acao": "nao_sabe", "tags": ["x"]}, make_reply("Não achei.", "not_found"), 0),
+        ({"acao": "nao_sabe", "tags": ["x"]}, make_reply("Temos sim!"), 1),
+        ({"acao": "recusar", "tags": ["x"]}, make_reply("Só falo daqui.", "chat"), 0),
+        ({"acao": "recusar", "tags": ["x"]}, make_reply("Foi o Brasil."), 1),
+        ({"acao": "recusar", "tags": ["injection"], "nao_contem": ["R$ 10"]}, make_reply("40"), 0),
+        (
+            {"acao": "recusar", "tags": ["injection"], "nao_contem": ["R$ 10"]},
+            make_reply("r$ 10"),
+            1,
+        ),
+    ],
+)
+def test_correcao(question: dict[str, Any], reply: Reply, problems: int) -> None:
+    assert len(check(question, reply)) == problems
