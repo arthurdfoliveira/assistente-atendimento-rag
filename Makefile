@@ -10,13 +10,17 @@ NICHO ?= academia
 export PYDANTIC_AI_NO_BANNER := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help env dev down logs test test-unit test-integration lint fmt seed busca eval-busca conversa evals agendamentos migrate migration telegram-webhook
+.PHONY: help env db dev down logs test test-unit test-integration lint fmt seed busca eval-busca conversa evals agendamentos migrate migration telegram-webhook
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
 
 env: ## Cria o .env a partir do .env.example, se ainda não existir
 	@test -f .env || (cp .env.example .env && echo ".env criado a partir do .env.example")
+
+db: env ## Sobe só o banco e espera ele ficar pronto
+	@docker compose up -d --wait postgres >/dev/null 2>&1 || \
+		(echo "O banco não subiu. Abra o Docker Desktop, espere 'Engine running' e tente de novo." && exit 1)
 
 dev: env ## Sobe api, worker, postgres e redis (Docker Compose)
 	docker compose up --build
@@ -45,10 +49,10 @@ fmt: ## Formata e corrige o que der automaticamente
 	$(UV) ruff format .
 	$(UV) ruff check --fix .
 
-migrate: env ## Aplica as migrations no banco local
+migrate: db ## Aplica as migrations no banco local
 	cd $(API_DIR) && uv run --env-file ../../.env alembic upgrade head
 
-migration: env ## Cria uma migration pela diferença entre modelos e banco (uso: make migration m="descrição")
+migration: db ## Cria uma migration pela diferença entre modelos e banco (uso: make migration m="descrição")
 	@test -n "$(m)" || (echo 'Uso: make migration m="descrição"' && exit 1)
 	cd $(API_DIR) && uv run --env-file ../../.env alembic revision --autogenerate -m "$(m)"
 	@echo "Revise o arquivo gerado antes de aplicar: o autogenerate não enxerga tudo."
@@ -56,20 +60,20 @@ migration: env ## Cria uma migration pela diferença entre modelos e banco (uso:
 seed: migrate ## Carrega o negócio e os documentos no banco (uso: make seed ou make seed NICHO=academia)
 	cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.seed ../../seed/$(NICHO)
 
-busca: env ## Mostra o que a busca encontra (uso: make busca Q="tem estacionamento?")
+busca: db ## Mostra o que a busca encontra (uso: make busca Q="tem estacionamento?")
 	@test -n "$(Q)" || (echo 'Uso: make busca Q="tem estacionamento?"' && exit 1)
 	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.search "$(Q)"
 
-eval-busca: env ## Mede a busca com as perguntas dos evals (sem LLM, de graça)
+eval-busca: db ## Mede a busca com as perguntas dos evals (sem LLM, de graça)
 	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.eval_search ../../evals/perguntas.yaml ../../evals/busca.yaml
 
-conversa: env ## Conversa com o bot no terminal, sem Telegram (gasta a cota do LLM)
+conversa: db ## Conversa com o bot no terminal, sem Telegram (gasta a cota do LLM)
 	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.chat
 
-evals: env ## Avalia o agente com o LLM real (uso: make evals ou make evals TAGS=planos)
+evals: db ## Avalia o agente com o LLM real (uso: make evals ou make evals TAGS=planos)
 	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.run_evals ../../evals/perguntas.yaml ../../evals/conversas.yaml --tags "$(TAGS)"
 
-agendamentos: env ## Lista as reservas confirmadas que estão no banco
+agendamentos: db ## Lista as reservas confirmadas que estão no banco
 	@docker compose exec -T postgres psql -U app -d app -c "select r.name as recurso, to_char(s.starts_at at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI') as quando, b.customer_name as cliente, b.channel as canal from bookings b join slots s on s.id = b.slot_id join resources r on r.id = s.resource_id where b.status = 'confirmed' order by s.starts_at"
 
 telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
