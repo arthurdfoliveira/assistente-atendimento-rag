@@ -223,6 +223,23 @@ sem materializar slots: menos dados, mas consultas e testes mais complexos.
 periodicamente, por tarefa). A reserva usa transação com lock para não
 estourar a capacidade.
 
+**Revisão na sessão 7 (2026-12-24):**
+
+- **Proposta e confirmação em mensagens diferentes** (tabela `booking_proposals`).
+  O código recusa confirmar o que foi proposto na mesma mensagem, então o LLM não
+  consegue reservar sozinho. A proposta vale 30 minutos e não segura a vaga.
+- **O texto de "agendado" e "cancelado" é do sistema,** não do LLM. Uma resposta do
+  modelo que afirme ter agendado é barrada.
+- **Lotação com trava no horário** (`FOR UPDATE` em `slots`): a contagem de vagas e a
+  reserva acontecem uma por vez em cada horário.
+- **Slots para 14 dias,** recriados no início e a cada 6 h por uma tarefa no próprio
+  processo, igual em desenvolvimento e em produção. Horário com reserva nunca é
+  apagado.
+- **Regras por tipo de recurso no `negocio.yaml`:** antecedência para agendar e
+  cancelar, limite por cliente e datas fechadas.
+- **O cliente é identificado pelo canal e pelo chat.** A mesma pessoa em dois canais
+  conta como duas, e o limite por cliente vale em cada um.
+
 ### 7. Handoff humano
 
 **Decisão:**

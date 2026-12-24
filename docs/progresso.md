@@ -233,11 +233,57 @@ foram ajustadas olhando para estas perguntas, então 32/32 não é garantia.
 
 ### Pendências
 
-- [ ] **Próxima: sessão 7 (Dia 7),** agendamento.
 - [ ] Testar no Telegram com o agente.
 - [ ] Memória: o worker completo ocupou uns 700 MB. Decidir antes da sessão 14.
 - [ ] Opcional: chave do Groq, para não depender só do Google.
 - [ ] Duas mensagens enviadas quase juntas podem ser respondidas fora de ordem.
+
+---
+
+## Sessão 7 (Dia 7): 2026-12-24 (concluída)
+
+### Feito
+
+- **Agendar, consultar e cancelar pela conversa,** com vagas reais: aula
+  experimental e sessão com personal.
+- **Horários gerados da grade** do `negocio.yaml` para os próximos 14 dias, sem
+  feriados nem vésperas, renovados sozinhos.
+- **Regras por tipo no YAML:** antecedência, limite por cliente, datas fechadas.
+- **`make agendamentos`** lista as reservas do banco.
+- **Evals de conversa** em `evals/conversas.yaml`, com várias mensagens.
+
+### Resultado dos evals
+
+| Rodada | Acertos | Observação |
+| --- | --- | --- |
+| Completa (44 casos) | 36 | 2 erros; 6 casos sem modelo disponível |
+| Só os refeitos (8 casos) | 6 | nenhum erro; 2 sem modelo disponível |
+
+Os dois casos sem resposta na última rodada tinham passado em uma anterior. Não
+houve uma rodada completa depois das últimas correções.
+
+### Decisões e aprendizados
+
+- **O LLM não consegue reservar sozinho:** proposta e confirmação precisam vir em
+  mensagens diferentes, e o texto de "agendado" sai do sistema.
+- **20 pessoas na última vaga:** a trava no horário deixa uma só. Sem ela, o teste
+  mostra várias reservas para a mesma vaga.
+- **O que o código faz melhor, o LLM não deve fazer.** Ele se perdia ao procurar as
+  quintas em uma lista e dizia que não havia. O filtro por dia da semana passou para
+  o código.
+- **"Pode cancelar" depois de "Quer mesmo cancelar?"** era lido como pedido novo.
+  Uma proposta repetida agora é devolvida ao modelo.
+- **Barrar também precisa ajudar:** "Aceita pix?" era respondido com "não encontrei"
+  porque o modelo citava o trecho errado, era barrado e desistia. O aviso agora diz
+  em qual trecho o número está.
+
+### Pendências
+
+- [ ] **Próxima: sessão 8 (Dia 8),** atendimento humano e segurança.
+- [ ] **Chave do Groq (gratuita):** os três modelos do Gemini caem juntos com
+      frequência, e o `gemini-3.8-flash` tem cota diária pequena.
+- [ ] Rodar `make evals` completo em um horário com menos sobrecarga.
+- [ ] Quem agenda pelo Telegram e pelo terminal conta como dois clientes.
 
 ---
 
@@ -366,8 +412,8 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 7 do docs/plano.md:
-agendamento. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 8 do docs/plano.md:
+atendimento humano e segurança. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

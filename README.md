@@ -10,14 +10,14 @@ arquitetura não depende do nicho: para atender uma barbearia, uma clínica ou u
 loja, a meta é trocar só os documentos e a configuração, sem mexer no código.
 
 > **Em desenvolvimento.** Hoje o bot responde no Telegram com base nos documentos,
-> cita a fonte e admite quando não sabe. O que falta está no [roadmap](#roadmap).
+> cita a fonte, admite quando não sabe e agenda horários. O que falta está no [roadmap](#roadmap).
 
 ## Stack
 
 | Camada | Hoje | Planejado |
 | --- | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic | |
-| Agente | PydanticAI com uma cadeia de modelos gratuitos do Gemini | Agenda e repasse para humano |
+| Agente | PydanticAI com uma cadeia de modelos gratuitos do Gemini | Repasse para humano |
 | Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
 | Canais | Telegram | Chat web e WhatsApp (número de teste) |
 | Web | | React, TypeScript, Vite |
@@ -96,6 +96,7 @@ validado, e um erro é apontado antes de mudar o banco.
 | `make eval-busca` | Mede a busca, sem gastar LLM |
 | `make conversa` | Conversa com o bot no terminal, sem Telegram |
 | `make evals` | Avalia as respostas com o LLM real (gasta a cota gratuita) |
+| `make agendamentos` | Lista as reservas confirmadas |
 | `make lint` | Checa formatação, erros e tipos |
 | `make fmt` | Formata o código |
 
@@ -108,7 +109,8 @@ validado, e um erro é apontado antes de mudar o banco.
 - [x] Ingestão de documentos (PDF e Markdown) com embeddings locais
 - [x] Busca híbrida (significado e palavras), com medição sem LLM
 - [x] Agente que responde citando a fonte, com conferência por código
-- [ ] Agendamento e repasse para humano
+- [x] Agendamento com vagas reais, confirmação e cancelamento
+- [ ] Repasse para humano
 - [ ] Painel do atendente
 - [ ] Chat web e WhatsApp
 - [ ] Evals com taxa de acerto publicada aqui

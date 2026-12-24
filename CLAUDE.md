@@ -14,6 +14,7 @@
 - make seed   → carrega seed/academia no banco (NICHO=<pasta> para outro)
 - make busca Q="..." → trechos encontrados; make eval-busca → mede a busca (sem LLM)
 - make conversa → conversa com o bot no terminal (gasta a cota do LLM)
+- make agendamentos → reservas confirmadas no banco
 - make lint   → ruff + mypy (api), eslint + tsc (web)
 - make evals  → roda evals/ contra o agente (sob demanda, nunca no push)
 
@@ -23,6 +24,8 @@
 - Webhook só valida e enfileira; o worker processa e responde.
 - O agente só acessa dados via tools, e app/agent/grounding.py confere fontes e números.
   Não afrouxe essa conferência para uma resposta passar.
+- Reserva e cancelamento: proposta em uma mensagem, confirmação em outra, garantidas
+  por app/services/booking.py. O texto de "agendado" sai do sistema, nunca do LLM.
 - Toda entrada/saída de API usa schema Pydantic.
 
 ## Neutralidade de nicho
