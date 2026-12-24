@@ -4,9 +4,9 @@ Vem de seed/<nicho>/negocio.yaml. Um erro no arquivo é apontado aqui, antes de
 chegar ao banco.
 """
 
-from datetime import time
+from datetime import date, time
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 from zoneinfo import ZoneInfo, available_timezones
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
@@ -71,6 +71,11 @@ class ResourceType(_Config):
     key: Text
     label: Text
     booking_label: Text
+    # Antecedência mínima, em horas, para agendar e para cancelar pelo assistente
+    booking_notice_hours: int = Field(default=0, ge=0)
+    cancel_notice_hours: int = Field(default=0, ge=0)
+    # Quantas reservas cada cliente pode ter no total. Vazio: sem limite
+    limit_per_customer: int | None = Field(default=None, gt=0)
 
 
 class ResourceConfig(_Config):
@@ -89,6 +94,8 @@ class BusinessConfig(_Config):
     tone: Text
     timezone: Timezone
     human_support_hours: list[OpeningHours] = Field(min_length=1)
+    # Datas sem agendamento, como feriados
+    closed_dates: list[date] = []
     resource_types: list[ResourceType] = []
     resources: list[ResourceConfig] = []
 
@@ -103,6 +110,14 @@ class BusinessConfig(_Config):
                 raise ValueError(f"recurso repetido: {resource.name}")
             seen.add((resource.type, resource.name))
         return self
+
+    @classmethod
+    def from_tenant(cls, name: str, config: dict[str, Any]) -> Self:
+        """Remonta a configuração guardada no banco, sem os recursos, que têm tabela."""
+        return cls.model_validate({"name": name, **config})
+
+    def resource_type(self, key: str) -> ResourceType:
+        return next(item for item in self.resource_types if item.key == key)
 
     @property
     def zone(self) -> ZoneInfo:

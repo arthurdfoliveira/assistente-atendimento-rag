@@ -17,13 +17,37 @@ human_support_hours:
     opens: "08:00"
     closes: "13:00"
 
+# Sem aulas nem sessões com personal: feriados nacionais e as vésperas de Natal e
+# Ano-Novo, em que a academia fecha às 13h
+closed_dates:
+  - 2026-12-24
+  - 2026-12-25
+  - 2026-12-31
+  - 2027-01-01
+  - 2027-03-26 # Sexta-feira Santa
+  - 2027-04-21
+  - 2027-05-01
+  - 2027-09-07
+  - 2027-10-12
+  - 2027-11-02
+  - 2027-11-15
+  - 2027-11-20
+  - 2027-12-24
+  - 2027-12-25
+  - 2027-12-31
+
 resource_types:
   - key: aula
     label: aula coletiva
     booking_label: aula experimental
+    booking_notice_hours: 2
+    cancel_notice_hours: 2
+    limit_per_customer: 1
   - key: personal
     label: personal
     booking_label: sessão com personal
+    booking_notice_hours: 2
+    cancel_notice_hours: 12
 
 # A grade fica só aqui e no banco. Os documentos não repetem dias nem horários.
 resources:

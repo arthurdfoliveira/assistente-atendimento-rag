@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.rag.ingestion import DocumentIngestor, IngestResult
 from app.repositories import documents, resources, tenants
 from app.schemas.business import BusinessConfig
+from app.services import slots
 
 # Separa os documentos do seed dos enviados pelo painel, que o seed não pode apagar
 SEED_PREFIX = "seed/"
@@ -52,6 +53,8 @@ async def seed(
                 session, tenant.id, keep=[(item.type, item.name) for item in config.resources]
             )
         )
+        await session.flush()
+        await slots.refresh(session, tenant)
         removed += await documents.delete_missing(
             session, tenant.id, SEED_PREFIX, keep=[SEED_PREFIX + path.name for path in files]
         )
