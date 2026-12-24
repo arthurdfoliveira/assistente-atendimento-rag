@@ -36,6 +36,9 @@ closed_dates:
   - 2027-12-25
   - 2027-12-31
 
+# Lido por quem pede um atendente. Deixe vazio em um negócio de verdade.
+support_notice: "⚠️ Este é um projeto de demonstração: não há um atendente de verdade do outro lado."
+
 resource_types:
   - key: aula
     label: aula coletiva

@@ -94,6 +94,8 @@ class BusinessConfig(_Config):
     tone: Text
     timezone: Timezone
     human_support_hours: list[OpeningHours] = Field(min_length=1)
+    # Aviso extra ao passar para um atendente, por exemplo em uma demonstração
+    support_notice: str = ""
     # Datas sem agendamento, como feriados
     closed_dates: list[date] = []
     resource_types: list[ResourceType] = []
