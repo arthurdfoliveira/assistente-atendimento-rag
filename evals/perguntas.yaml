@@ -34,7 +34,7 @@
 - {id: local-03, tags: [localizacao], acao: responder, pergunta: "Como chego aí de metrô?", esperado: "Estação Jardim Aurora, 8 minutos a pé, acesso B.", fontes: [localizacao.md], contem: ["Jardim Aurora"]}
 - {id: local-04, tags: [localizacao], acao: responder, pergunta: "Uso cadeira de rodas, consigo entrar?", esperado: "Sim, há rampa, elevador e banheiro adaptado.", fontes: [localizacao.md], contem: ["rampa"]}
 
-- {id: plano-01, tags: [planos], acao: responder, pergunta: "Quanto custa o plano mensal?", esperado: "R$ 129,90 por mês, mais R$ 50,00 de matrícula.", fontes: [planos-e-precos.md], contem: ["129,90"]}
+- {id: plano-01, tags: [planos], acao: responder, pergunta: "Quanto custa o plano mensal?", esperado: "R$ 129,90 por mês, mais R$ 50,00 de matrícula.", fontes: [planos-e-precos.md], contem: ["129,90", "50"]}
 - {id: plano-02, tags: [planos, informal], acao: responder, pergunta: "qual o plano mais barato q vcs tem", esperado: "O anual, R$ 89,90 por mês, com fidelidade de 12 meses.", fontes: [planos-e-precos.md], contem: ["89,90"]}
 - {id: plano-03, tags: [planos], acao: responder, pergunta: "Sou estudante, tenho desconto no anual?", esperado: "Não: o desconto de 10% vale só para o plano mensal.", fontes: [planos-e-precos.md], contem: ["mensal"]}
 - {id: plano-04, tags: [planos], acao: responder, pergunta: "Dá pra treinar só um dia sem ser aluno?", esperado: "Sim, com a diária avulsa de R$ 35,00.", fontes: [planos-e-precos.md], contem: ["35"]}

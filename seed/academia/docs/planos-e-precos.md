@@ -10,7 +10,7 @@ Todos os planos dão acesso à musculação e às aulas coletivas em qualquer ho
 
 ## Plano mensal
 
-Custa R$ 129,90 por mês, sem fidelidade, e dá direito a levar 1 convidado por mês. É indicado para quem quer experimentar a rotina antes de assumir um compromisso maior.
+Custa R$ 129,90 por mês, sem fidelidade, e dá direito a levar 1 convidado por mês. Na contratação, há uma taxa de matrícula de R$ 50,00, cobrada uma única vez. É indicado para quem quer experimentar a rotina antes de assumir um compromisso maior.
 
 ## Plano semestral
 
