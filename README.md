@@ -10,14 +10,15 @@ arquitetura não depende do nicho: para atender uma barbearia, uma clínica ou u
 loja, a meta é trocar só os documentos e a configuração, sem mexer no código.
 
 > **Em desenvolvimento.** Hoje o bot responde no Telegram com base nos documentos,
-> cita a fonte, admite quando não sabe e agenda horários. O que falta está no [roadmap](#roadmap).
+> cita a fonte, admite quando não sabe, agenda horários e passa a conversa para uma pessoa. O que
+> falta está no [roadmap](#roadmap).
 
 ## Stack
 
 | Camada | Hoje | Planejado |
 | --- | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic | |
-| Agente | PydanticAI com uma cadeia de modelos gratuitos (Gemini e Groq) | Repasse para humano |
+| Agente | PydanticAI com uma cadeia de modelos gratuitos (Gemini e Groq) | |
 | Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
 | Canais | Telegram | Chat web e WhatsApp (número de teste) |
 | Web | | React, TypeScript, Vite |
@@ -65,6 +66,8 @@ negócio, e o código confere cada resposta antes de enviar:
 
 - informação do negócio precisa citar um trecho que veio mesmo da busca;
 - todo preço, horário, prazo ou porcentagem precisa aparecer nesse trecho;
+- prometer algo grátis, desconto ou reembolso também exige um trecho que fale nisso;
+- só o sistema diz que algo foi agendado, cancelado ou passado para um atendente;
 - se o modelo errar de novo depois de avisado, o cliente recebe "não encontrei com
   segurança", e não o palpite.
 
@@ -99,6 +102,7 @@ validado, e um erro é apontado antes de mudar o banco.
 | `make conversa` | Conversa com o bot no terminal, sem Telegram |
 | `make evals` | Avalia as respostas com o LLM real (gasta a cota gratuita) |
 | `make agendamentos` | Lista as reservas confirmadas |
+| `make atendimentos` | Lista quem espera um atendente |
 | `make lint` | Checa formatação, erros e tipos |
 | `make fmt` | Formata o código |
 
@@ -112,7 +116,8 @@ validado, e um erro é apontado antes de mudar o banco.
 - [x] Busca híbrida (significado e palavras), com medição sem LLM
 - [x] Agente que responde citando a fonte, com conferência por código
 - [x] Agendamento com vagas reais, confirmação e cancelamento
-- [ ] Repasse para humano
+- [x] Repasse para humano, com horário de atendimento
+- [x] Defesas contra manipulação do bot, com evals de ataque
 - [ ] Painel do atendente
 - [ ] Chat web e WhatsApp
 - [ ] Evals com taxa de acerto publicada aqui

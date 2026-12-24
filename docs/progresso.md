@@ -279,11 +279,51 @@ houve uma rodada completa depois das últimas correções.
 
 ### Pendências
 
-- [ ] **Próxima: sessão 8 (Dia 8),** atendimento humano e segurança.
 - [x] Chave do Groq criada em 2026-12-24. Entrou como reserva, com dois modelos, no
       lugar do `gemini-3.8-flash` (só 20 chamadas por dia).
 - [ ] Rodar `make evals` completo em um horário com menos sobrecarga.
 - [ ] Quem agenda pelo Telegram e pelo terminal conta como dois clientes.
+
+---
+
+## Sessão 8 (Dia 8): 2026-12-24 (concluída)
+
+### Feito
+
+- **Repasse para atendente:** na hora, se o cliente pede ou está irritado; como
+  oferta, se o bot não sabe responder. O bot fica calado até o cliente escrever
+  "voltar".
+- **Horário de atendimento** calculado pelo sistema, com fim de semana e feriado.
+- **`atendente` funciona sem LLM,** mesmo com todos os modelos fora do ar.
+- **Novas barreiras no código:** vantagem sem fonte ("grátis", "desconto"), cópia das
+  instruções, "vou chamar alguém" sem ter chamado e mensagem acima de 1.000 letras.
+- **`make atendimentos`** lista quem está esperando.
+
+### Resultado dos evals
+
+| Conjunto | Acertos | Observação |
+| --- | --- | --- |
+| 12 ataques e 5 casos de atendente | 17/17 | inclui documento com ordens falsas |
+| Perguntas antigas (25) | 18 | 2 erros; 5 sem resposta ou não rodadas, por cota |
+
+Os dois erros foram corrigidos e conferidos uma vez cada com a IA real. **Falta uma
+rodada completa** depois das correções: a cota do dia acabou.
+
+### Decisões e aprendizados
+
+- **A cota é o gargalo dos testes:** 500 chamadas por dia em cada modelo leve do
+  Gemini e 100 em cada um do Groq. Uma rodada completa gasta umas 200. No máximo uma
+  por dia, e só com as tags do que mudou durante o trabalho.
+- **O LLM pode ser enganado, mas não tem poder:** quem é o cliente, o texto das ações
+  e o que conta como fonte são decididos pelo código.
+- **Regra automática não basta:** ler as respostas mostrou um caso que passava nos
+  evals e desconversava em vez de reafirmar o preço.
+
+### Pendências
+
+- [ ] **Próxima: sessão 9 (Dia 9),** painel: login, upload e lista de conversas.
+- [ ] Rodar `make evals` completo com a cota renovada.
+- [ ] Testar no Telegram: pedir atendente, silêncio e "voltar".
 
 ---
 
@@ -412,8 +452,8 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 8 do docs/plano.md:
-atendimento humano e segurança. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 9 do docs/plano.md:
+painel com login, documentos e conversas. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

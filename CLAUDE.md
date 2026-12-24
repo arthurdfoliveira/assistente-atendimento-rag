@@ -15,6 +15,7 @@
 - make busca Q="..." → trechos encontrados; make eval-busca → mede a busca (sem LLM)
 - make conversa → conversa com o bot no terminal (gasta a cota do LLM)
 - make agendamentos → reservas confirmadas no banco
+- make atendimentos → quem está esperando um atendente
 - make lint   → ruff + mypy (api), eslint + tsc (web)
 - make evals  → roda evals/ contra o agente (sob demanda, nunca no push)
 

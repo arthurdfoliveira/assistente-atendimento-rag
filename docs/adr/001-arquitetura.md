@@ -261,6 +261,21 @@ resposta imediata quando ninguém está atendendo.
 **Consequências:** detectar irritação depende do LLM, por isso os três
 gatilhos entram nos evals.
 
+**Revisão na sessão 8 (2026-12-24):**
+
+- **Pergunta sem resposta gera uma oferta, não um repasse.** O bot pergunta se o
+  cliente quer um atendente. Pedido explícito e irritação passam na hora.
+- **O texto do repasse é do sistema,** com o próximo horário calculado a partir da
+  configuração e das datas fechadas.
+- **O cliente pode voltar ao bot** escrevendo "voltar". Sem isso, quem pedisse uma
+  pessoa ficaria no silêncio até alguém resolver pelo painel (sessão 10).
+- **"atendente" e "voltar" são comandos sem LLM:** funcionam com os modelos fora do ar.
+- **Segurança em camadas, sempre no código:** número, vantagem ("grátis", "desconto")
+  ou ação que a resposta afirme sem respaldo é barrada, assim como a cópia das
+  instruções. A ideia é que, mesmo enganado, o modelo não tenha poder para causar
+  estrago: ele não escolhe o cliente, o negócio nem o texto das ações.
+- **Limite conhecido:** uma afirmação falsa sem número nem vantagem ainda passa.
+
 ### 8. Web: um app Vite com rotas públicas e protegidas
 
 **Decisão:**
