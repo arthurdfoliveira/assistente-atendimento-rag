@@ -1,0 +1,66 @@
+"""Cadeia de modelos: se um falhar ou ficar sem cota, o próximo assume."""
+
+import logging
+import time
+from collections.abc import Callable
+
+from pydantic_ai import ModelResponse
+from pydantic_ai.exceptions import ModelAPIError
+from pydantic_ai.messages import ModelMessage
+from pydantic_ai.models import Model, ModelRequestParameters, infer_model
+from pydantic_ai.models.fallback import FallbackModel
+from pydantic_ai.models.wrapper import WrapperModel
+from pydantic_ai.settings import ModelSettings
+
+logger = logging.getLogger(__name__)
+
+COOLDOWN_SECONDS = 60.0
+
+
+class RestingModel(WrapperModel):
+    """Depois de uma falha, recusa na hora por um tempo, sem chamar o provedor.
+
+    Um modelo sobrecarregado pode levar vários segundos só para dar erro, e cada
+    resposta faz umas 2 chamadas. Sem o descanso, o cliente esperaria por essa falha
+    em todas elas antes de a reserva assumir.
+    """
+
+    def __init__(self, wrapped: Model, clock: Callable[[], float] = time.monotonic) -> None:
+        super().__init__(wrapped)
+        self._clock = clock
+        self._resting_until = 0.0
+
+    async def request(
+        self,
+        messages: list[ModelMessage],
+        model_settings: ModelSettings | None,
+        model_request_parameters: ModelRequestParameters,
+    ) -> ModelResponse:
+        if self._clock() < self._resting_until:
+            raise ModelAPIError(self.model_name, "em descanso depois de uma falha")
+        try:
+            return await super().request(messages, model_settings, model_request_parameters)
+        except ModelAPIError as error:
+            self._resting_until = self._clock() + COOLDOWN_SECONDS
+            logger.warning(
+                "%s falhou (%s), em descanso por %d s",
+                self.model_name,
+                getattr(error, "status_code", None) or type(error).__name__,
+                COOLDOWN_SECONDS,
+            )
+            raise
+
+
+def build_model(names: str) -> Model:
+    """Monta a cadeia a partir de "provedor:modelo,provedor:modelo".
+
+    As chaves vêm do ambiente, com o nome que cada provedor usa (GEMINI_API_KEY,
+    GROQ_API_KEY, OPENROUTER_API_KEY). Sem a chave, o PydanticAI levanta UserError.
+    """
+    return chain(*(infer_model(name.strip()) for name in names.split(",") if name.strip()))
+
+
+def chain(*models: Model) -> Model:
+    # O último não descansa: não há quem assuma, então vale sempre tentar
+    *others, last = models
+    return FallbackModel(*(RestingModel(model) for model in others), last) if others else last

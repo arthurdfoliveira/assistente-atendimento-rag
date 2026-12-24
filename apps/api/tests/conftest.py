@@ -3,6 +3,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic_ai import models
+
+# Trava de segurança: nenhum teste chama um LLM de verdade, nem por engano
+models.ALLOW_MODEL_REQUESTS = False
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

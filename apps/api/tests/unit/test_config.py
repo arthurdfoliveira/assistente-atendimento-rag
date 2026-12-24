@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.config import Settings
+from app.core.config import DEFAULT_LLM_MODELS, Settings
 
 
 @pytest.mark.parametrize("vazio", ["", "   "])
@@ -20,6 +20,12 @@ def test_segredos_vazios_vindos_do_ambiente_viram_none(monkeypatch: pytest.Monke
 
     assert settings.telegram_bot_token is None
     assert settings.telegram_webhook_secret is None
+
+
+def test_lista_de_modelos_vazia_usa_o_padrao(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_MODELS", "")
+
+    assert Settings(_env_file=None).llm_models == DEFAULT_LLM_MODELS
 
 
 def test_segredo_preenchido_e_mantido() -> None:

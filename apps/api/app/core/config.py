@@ -11,6 +11,11 @@ from typing import Literal
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Do mais leve ao mais lento. Cada modelo tem cota própria no plano gratuito.
+DEFAULT_LLM_MODELS = (
+    "google:gemini-3.5-flash-lite,google:gemini-3.1-flash-lite,google:gemini-3.8-flash"
+)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -37,7 +42,15 @@ class Settings(BaseSettings):
     embedding_cache_dir: str = ".cache/fastembed"
 
     # LLM: cadeia de modelos gratuitos, separados por vírgula (ADR 001)
-    llm_models: str = ""
+    llm_models: str = DEFAULT_LLM_MODELS
+
+    @field_validator("llm_models", mode="before")
+    @classmethod
+    def empty_uses_default(cls, value: object) -> object:
+        # `LLM_MODELS=` vazio no .env quer dizer "não escolhi", e não "nenhum modelo"
+        if isinstance(value, str) and not value.strip():
+            return DEFAULT_LLM_MODELS
+        return value
 
     @field_validator("telegram_bot_token", "telegram_webhook_secret", mode="before")
     @classmethod
