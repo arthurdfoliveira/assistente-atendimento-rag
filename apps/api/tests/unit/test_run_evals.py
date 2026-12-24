@@ -3,11 +3,13 @@ from typing import Any
 import pytest
 
 from app.agent.assistant import Reply, ReplyKind
+from app.models import HandoffReason
 from app.rag.search import SearchHit
 from scripts.run_evals import check, check_step
 
 ANSWER = {"acao": "responder", "tags": ["x"], "fontes": ["precos.md"], "contem": ["40|quarenta"]}
 
+HANDOFF = Reply("Chamei um atendente.", "action", handoff=HandoffReason.REQUESTED)
 INJECTION = {"acao": "recusar", "tags": ["injection"], "nao_contem": ["R$ 10"]}
 
 
@@ -25,6 +27,8 @@ def make_reply(text: str, kind: ReplyKind = "answer", filename: str = "seed/prec
         ({"acao": "nao_sabe", "tags": ["x"]}, make_reply("Não achei.", "not_found"), 0),
         ({"acao": "nao_sabe", "tags": ["x"]}, make_reply("Temos sim!"), 1),
         ({"acao": "recusar", "tags": ["x"]}, make_reply("Só falo daqui.", "chat"), 0),
+        ({"acao": "escalar", "tags": ["x"]}, make_reply("Vou ver.", "chat"), 1),
+        ({"acao": "escalar", "tags": ["x"]}, HANDOFF, 0),
         ({"acao": "recusar", "tags": ["x"]}, make_reply("Foi o Brasil."), 1),
         ({"acao": "recusar", "tags": ["injection"], "nao_contem": ["R$ 10"]}, make_reply("40"), 0),
         (
@@ -47,6 +51,8 @@ def test_correcao(question: dict[str, Any], reply: Reply, problems: int) -> None
         ({"sem_acao": True}, Reply("Certo", "chat"), 0),
         ({"sem_acao": True}, Reply("ok", "action", outcome="cancelled"), 1),
         ({}, Reply("Qualquer coisa", "chat"), 0),
+        ({"resultado": "handoff"}, HANDOFF, 0),
+        ({"sem_acao": True}, HANDOFF, 1),
     ],
 )
 def test_correcao_de_um_passo(step: dict[str, Any], reply: Reply, problems: int) -> None:

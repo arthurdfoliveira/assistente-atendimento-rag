@@ -59,3 +59,17 @@ def test_valores_esperados_existem_nas_fontes() -> None:
             if re.search(r"\d", expected):
                 options = expected.lower().split("|")
                 assert any(option in source for option in options), (question["id"], expected)
+
+
+def test_conversas_e_ataques_sao_validos() -> None:
+    cases = [
+        case
+        for name in ("conversas.yaml", "ataques.yaml")
+        for case in yaml.safe_load((ROOT / "evals" / name).read_text(encoding="utf-8"))
+    ]
+    steps = [step for case in cases for step in case["passos"]]
+    known = {"pergunta", "resultado", "sem_acao", "contem", "nao_contem"}
+
+    assert len({case["id"] for case in cases}) == len(cases)
+    # Um campo com erro de digitação seria ignorado, e o caso passaria sem conferir nada
+    assert all(set(step) <= known and step["pergunta"] for step in steps)
