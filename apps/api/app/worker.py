@@ -63,6 +63,8 @@ class WorkerSettings:
     job_deserializer = deserialize
     # Cabe o pior caso do agente: duas tentativas de 40 s e a pausa entre elas
     job_timeout = 120
+    # Cada mensagem usa até 2 conexões com o banco ao mesmo tempo, e o pool tem 15
+    max_jobs = 5
     # Ao receber o sinal de parada, termina o que está fazendo antes de sair
     job_completion_wait = 8
     # Com que frequência grava o sinal de vida lido por `arq --check`

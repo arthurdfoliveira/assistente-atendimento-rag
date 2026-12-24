@@ -1,7 +1,7 @@
 """Processamento de uma mensagem recebida: guardar, responder, marcar."""
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -9,6 +9,7 @@ from app.agent.assistant import Reply, Turn
 from app.channels.base import Channel, IncomingMessage
 from app.models import ConversationStatus, MessageRole, Tenant
 from app.repositories import conversations, tenants
+from app.services.answering import Inquiry
 
 logger = logging.getLogger(__name__)
 
@@ -16,8 +17,7 @@ logger = logging.getLogger(__name__)
 # sem gastar a cota com a conversa inteira.
 HISTORY_LIMIT = 10
 
-# Recebe o negócio, as mensagens anteriores e a pergunta
-Responder = Callable[[Tenant, Sequence[Turn], str], Awaitable[Reply]]
+Responder = Callable[[Tenant, Inquiry], Awaitable[Reply]]
 
 
 class MessageProcessor:
@@ -78,7 +78,15 @@ class MessageProcessor:
                     Turn(from_customer=item.role is MessageRole.CUSTOMER, text=item.content)
                     for item in previous
                 ]
-                reply = await self._respond(tenant, history, incoming.text)
+                inquiry = Inquiry(
+                    text=incoming.text,
+                    history=history,
+                    channel=incoming.channel,
+                    chat_id=incoming.chat_id,
+                    message_key=incoming.key,
+                    conversation_id=conversation.id,
+                )
+                reply = await self._respond(tenant, inquiry)
                 await self._channels[incoming.channel].send_text(incoming.chat_id, reply.text)
                 conversations.add_reply(session, conversation, reply.text, reply.model)
 

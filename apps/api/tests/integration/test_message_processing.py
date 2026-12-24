@@ -1,12 +1,12 @@
 """Uma mensagem pode ser entregue várias vezes, mas é respondida uma só."""
 
 import asyncio
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import bootstrap
@@ -14,9 +14,9 @@ from app.agent.assistant import Reply, Turn
 from app.channels.base import IncomingMessage
 from app.channels.telegram import SECRET_HEADER
 from app.core.config import Settings
-from app.core.database import create_engine, create_session_factory
 from app.main import create_app
 from app.models import Conversation, ConversationStatus, Message, MessageRole, Tenant
+from app.services.answering import Inquiry
 from app.services.messages import HISTORY_LIMIT, MessageProcessor
 
 Sessions = async_sessionmaker[AsyncSession]
@@ -53,28 +53,21 @@ class FakeResponder:
     """Faz o papel do agente: repete a pergunta e guarda o histórico que recebeu."""
 
     def __init__(self) -> None:
-        self.histories: list[list[Turn]] = []
+        self.inquiries: list[Inquiry] = []
 
-    async def __call__(self, tenant: Tenant, history: Sequence[Turn], question: str) -> Reply:
-        self.histories.append(list(history))
-        return Reply(question, "chat", model="falso")
+    async def __call__(self, tenant: Tenant, inquiry: Inquiry) -> Reply:
+        self.inquiries.append(inquiry)
+        return Reply(inquiry.text, "chat", model="falso")
+
+    @property
+    def histories(self) -> list[list[Turn]]:
+        return [list(inquiry.history) for inquiry in self.inquiries]
 
 
 def make_message(external_id: str = "1", chat_id: str = "9", text: str = "oi") -> IncomingMessage:
     return IncomingMessage(
         channel="telegram", external_id=external_id, chat_id=chat_id, sender_name="Maria", text=text
     )
-
-
-@pytest.fixture
-async def sessions(migrated_url: str) -> AsyncIterator[Sessions]:
-    # O processador abre as próprias transações, então aqui os dados são gravados
-    # de verdade e apagados no fim, em vez de desfeitos.
-    engine = create_engine(migrated_url)
-    yield create_session_factory(engine)
-    async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE tenants CASCADE"))
-    await engine.dispose()
 
 
 @pytest.fixture
@@ -295,3 +288,18 @@ async def test_historico_tem_limite_e_fica_em_ordem(
     assert len(last) == HISTORY_LIMIT
     assert [turn.text for turn in last[-2:]] == ["m6", "m6"]
     assert last[0] == Turn(True, "m2")
+
+
+async def test_agente_sabe_de_quem_e_a_mensagem(
+    processor: MessageProcessor, responder: FakeResponder, sessions: Sessions
+) -> None:
+    await processor.process(make_message("77", chat_id="9"))
+
+    (inquiry,) = responder.inquiries
+    (question, _) = await saved_messages(sessions)
+    assert (inquiry.channel, inquiry.chat_id, inquiry.message_key) == (
+        "telegram",
+        "9",
+        "telegram:77",
+    )
+    assert inquiry.conversation_id == question.conversation_id

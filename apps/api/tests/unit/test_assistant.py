@@ -1,8 +1,9 @@
 """O agente com um LLM falso: aqui se testa o que o nosso código garante."""
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -21,8 +22,10 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.agent import assistant
 from app.agent.assistant import MAX_REQUESTS, UNAVAILABLE, UNVERIFIED, Assistant, Reply, Turn
+from app.models import ProposalAction
 from app.rag.search import SearchHit
 from app.schemas.business import BusinessConfig
+from app.services.booking import ActionResult, BookingView, PendingRequest, SlotView
 
 BUSINESS = BusinessConfig.model_validate(
     {
@@ -49,7 +52,12 @@ def draft(kind: str, text: str, *sources: int) -> dict[str, Any]:
     return {"kind": kind, "text": text, "sources": list(sources)}
 
 
+def call(tool: str, **args: Any) -> dict[str, Any]:
+    return {"call": tool, "args": args}
+
+
 SEARCH = {"query": "preço do corte"}
+FIND_SLOTS = call("find_slots", names=["João"], start="2027-01-05", end="2027-01-05")
 
 
 class FakeLLM:
@@ -68,8 +76,10 @@ class FakeLLM:
         step = self.script.pop(0) if len(self.script) > 1 else self.script[0]
         if isinstance(step, Exception):
             raise step
-        tool = "search_documents" if step is SEARCH else info.output_tools[0].name
-        return ModelResponse(parts=[ToolCallPart(tool, step)])
+        tool, args = ("search_documents", step) if step is SEARCH else ("reply", step)
+        if "call" in step:
+            tool, args = step["call"], step["args"]
+        return ModelResponse(parts=[ToolCallPart(tool, args)])
 
     @property
     def complaints(self) -> str:
@@ -87,8 +97,57 @@ async def search(query: str) -> Sequence[SearchHit]:
     return HITS
 
 
-async def ask(llm: FakeLLM, question: str = "quanto é o corte?", *history: Turn) -> Reply:
-    return await Assistant(llm.model).reply(question, history, BUSINESS, search, NOW)
+class FakeAgenda:
+    """Uma agenda com dois horários. Anota o que o agente pediu."""
+
+    def __init__(self, pending: ProposalAction | None = None) -> None:
+        self.slots = [
+            SlotView(uuid4(), "João", "barbeiro", NOW.replace(day=5, hour=hour, minute=0), 1, 1)
+            for hour in (10, 18)
+        ]
+        self.calls: list[tuple[Any, ...]] = []
+        self._pending = (
+            PendingRequest(pending, self.slots[0].id, "Ana", "agendar corte com João")
+            if pending
+            else None
+        )
+
+    async def resources(self) -> list[tuple[str, str, str]]:
+        return [("João", "barbeiro", "Cortes clássicos")]
+
+    async def pending(self) -> PendingRequest | None:
+        return self._pending
+
+    async def open_slots(self, names: Sequence[str], start: date, end: date) -> list[SlotView]:
+        self.calls.append(("open_slots", list(names), start, end))
+        return self.slots
+
+    async def my_bookings(self) -> list[BookingView]:
+        slot = self.slots[0]
+        return [BookingView(slot.id, slot.resource, "corte", slot.starts_at)]
+
+    async def propose_booking(self, slot_id: UUID, customer_name: str) -> ActionResult:
+        self.calls.append(("propose_booking", slot_id, customer_name))
+        return ActionResult("proposed", "Posso confirmar?")
+
+    async def propose_cancellation(self, slot_id: UUID) -> ActionResult:
+        self.calls.append(("propose_cancellation", slot_id))
+        return ActionResult("proposed", "Quer mesmo cancelar?")
+
+    async def confirm(self) -> ActionResult:
+        self.calls.append(("confirm",))
+        return ActionResult("booked", "Agendado!")
+
+
+async def ask(
+    llm: FakeLLM,
+    question: str = "quanto é o corte?",
+    *history: Turn,
+    agenda: FakeAgenda | None = None,
+) -> Reply:
+    return await Assistant(llm.model).reply(
+        question, history, BUSINESS, search, agenda or FakeAgenda(), NOW
+    )
 
 
 async def test_responde_citando_a_fonte() -> None:
@@ -161,7 +220,7 @@ async def test_reserva_assume_quando_o_principal_falha() -> None:
     backup = FakeLLM(SEARCH, draft("answer", "O corte custa R$ 40,00.", 1), name="reserva")
 
     reply = await Assistant(FallbackModel(main.model, backup.model)).reply(
-        "quanto é?", [], BUSINESS, search, NOW
+        "quanto é?", [], BUSINESS, search, FakeAgenda(), NOW
     )
 
     assert (reply.kind, reply.model) == ("answer", "reserva")
@@ -173,7 +232,7 @@ async def test_todos_fora_do_ar_vira_mensagem_fixa(caplog: pytest.LogCaptureFixt
     ]
 
     reply = await Assistant(FallbackModel(*(llm.model for llm in failures))).reply(
-        "pergunta-privada", [], BUSINESS, search, NOW
+        "pergunta-privada", [], BUSINESS, search, FakeAgenda(), NOW
     )
 
     assert reply == Reply(UNAVAILABLE, "unavailable")
@@ -212,3 +271,124 @@ async def test_recebe_o_historico_e_a_configuracao_do_negocio() -> None:
     assert llm.instructions is not None
     for expected in ("Barbearia Teste", "Direto", "14:30", "segunda-feira", "04/01/2027"):
         assert expected in llm.instructions
+
+
+# --- agenda ---
+
+
+async def test_horarios_vem_da_agenda() -> None:
+    agenda = FakeAgenda()
+    llm = FakeLLM(FIND_SLOTS, draft("schedule", "João tem 5/1 às 10h e às 18h."))
+
+    reply = await ask(llm, "tem horário amanhã?", agenda=agenda)
+
+    assert (reply.kind, reply.text) == ("schedule", "João tem 5/1 às 10h e às 18h.")
+    assert agenda.calls == [("open_slots", ["João"], date(2027, 1, 5), date(2027, 1, 5))]
+
+
+@pytest.mark.parametrize(
+    ("wrong", "complaint"),
+    [
+        (draft("schedule", "João tem às 19h."), "19h"),
+        (draft("chat", "Agendado! Até lá."), "Nada foi agendado"),
+        (draft("chat", "Pronto, seu corte está reservado."), "Nada foi agendado"),
+        (draft("chat", "Já cancelei para você."), "Nada foi agendado"),
+    ],
+    ids=["horário inventado", "agendado", "reservado", "cancelei"],
+)
+async def test_nao_inventa_horario_nem_agendamento(wrong: dict[str, Any], complaint: str) -> None:
+    llm = FakeLLM(FIND_SLOTS, wrong, draft("chat", "Qual horário você prefere?"))
+
+    assert (await ask(llm, "quero cortar o cabelo")).text == "Qual horário você prefere?"
+    assert complaint in llm.complaints
+
+
+async def test_falar_da_agenda_exige_consultar() -> None:
+    llm = FakeLLM(draft("schedule", "Tem vaga sim."), draft("chat", "Vou ver."))
+
+    await ask(llm)
+
+    assert "find_slots" in llm.complaints
+
+
+async def test_proposta_usa_o_texto_do_sistema() -> None:
+    agenda = FakeAgenda()
+    llm = FakeLLM(FIND_SLOTS, call("propose_booking", slot=2, customer_name="José Ávila"))
+
+    reply = await ask(
+        llm, "às 18h", Turn(True, "sou o jose avila"), Turn(False, "Qual horário?"), agenda=agenda
+    )
+
+    assert (reply.kind, reply.outcome, reply.text) == ("action", "proposed", "Posso confirmar?")
+    assert agenda.calls[-1] == ("propose_booking", agenda.slots[1].id, "José Ávila")
+
+
+@pytest.mark.parametrize(
+    ("proposal", "complaint"),
+    [
+        (call("propose_booking", slot=9, customer_name="Ana"), "find_slots"),
+        (call("propose_booking", slot=0, customer_name="Ana"), "find_slots"),
+        (call("propose_booking", slot=1, customer_name="Cliente"), "Pergunte o nome"),
+        (call("propose_booking", slot=1, customer_name=" "), "Pergunte o nome"),
+        (call("propose_cancellation", booking=1), "my_bookings"),
+    ],
+    ids=["horário inexistente", "zero", "nome inventado", "nome vazio", "cancelar sem consultar"],
+)
+async def test_proposta_com_dado_inventado_e_barrada(
+    proposal: dict[str, Any], complaint: str
+) -> None:
+    agenda = FakeAgenda()
+    llm = FakeLLM(FIND_SLOTS, proposal, draft("chat", "Pode me dizer?"))
+
+    assert (await ask(llm, "aqui é a Ana", agenda=agenda)).kind == "chat"
+    assert complaint in llm.complaints
+    assert [name for name, *_ in agenda.calls] == ["open_slots"]
+
+
+async def test_cancelamento_usa_o_agendamento_do_cliente() -> None:
+    agenda = FakeAgenda()
+    llm = FakeLLM(call("my_bookings"), call("propose_cancellation", booking=1))
+
+    reply = await ask(llm, "quero cancelar", agenda=agenda)
+
+    assert reply.outcome == "proposed"
+    assert agenda.calls == [("propose_cancellation", agenda.slots[0].id)]
+
+
+async def test_pedido_pendente_aparece_nas_instrucoes() -> None:
+    llm = FakeLLM(call("confirm_pending"))
+
+    reply = await ask(llm, "sim", agenda=FakeAgenda(ProposalAction.BOOK))
+
+    assert reply.outcome == "booked"
+    assert llm.instructions is not None
+    assert "agendar corte com João" in llm.instructions
+    assert "terça-feira 05/01" in llm.instructions
+
+
+@pytest.mark.parametrize(
+    ("pending", "steps"),
+    [
+        (ProposalAction.CANCEL, [call("my_bookings"), call("propose_cancellation", booking=1)]),
+        (ProposalAction.BOOK, [FIND_SLOTS, call("propose_booking", slot=1, customer_name="ana")]),
+    ],
+)
+async def test_nao_pergunta_duas_vezes_a_mesma_coisa(
+    pending: ProposalAction, steps: list[dict[str, Any]]
+) -> None:
+    agenda = FakeAgenda(pending)
+    llm = FakeLLM(*steps, call("confirm_pending"))
+
+    await ask(llm, "sou a ana, pode sim", agenda=agenda)
+
+    assert agenda.calls[-1] == ("confirm",)
+    assert "já recebeu essa proposta" in llm.complaints
+
+
+async def test_corrigir_o_nome_gera_nova_proposta() -> None:
+    agenda = FakeAgenda(ProposalAction.BOOK)
+    llm = FakeLLM(FIND_SLOTS, call("propose_booking", slot=1, customer_name="Ana Lima"))
+
+    reply = await ask(llm, "é Ana Lima", agenda=agenda)
+
+    assert reply.outcome == "proposed"

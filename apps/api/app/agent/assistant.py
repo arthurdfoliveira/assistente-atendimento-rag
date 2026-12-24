@@ -3,13 +3,15 @@
 import asyncio
 import logging
 import re
+import unicodedata
+import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Literal
+from datetime import date, datetime
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
-from pydantic_ai import Agent, ModelRetry, RunContext, UsageLimits
+from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput, UsageLimits
 from pydantic_ai.exceptions import (
     AgentRunError,
     FallbackExceptionGroup,
@@ -28,13 +30,40 @@ from pydantic_ai.models import Model
 
 from app.agent.grounding import unsupported_figures
 from app.agent.prompt import build_instructions, describe_moment
+from app.models import ProposalAction
 from app.rag.search import SearchHit
 from app.schemas.business import BusinessConfig
+from app.services.booking import (
+    ActionResult,
+    BookingView,
+    Outcome,
+    PendingRequest,
+    SlotView,
+)
 
 logger = logging.getLogger(__name__)
 
-ReplyKind = Literal["answer", "not_found", "chat", "unavailable"]
+ReplyKind = Literal["answer", "schedule", "not_found", "chat", "action", "unavailable"]
 Search = Callable[[str], Awaitable[Sequence[SearchHit]]]
+
+
+class Agenda(Protocol):
+    """A agenda, já presa a um cliente: o agente não tem como escolher outro."""
+
+    async def resources(self) -> list[tuple[str, str, str]]: ...
+
+    async def pending(self) -> PendingRequest | None: ...
+
+    async def open_slots(self, names: Sequence[str], start: date, end: date) -> list[SlotView]: ...
+
+    async def my_bookings(self) -> list[BookingView]: ...
+
+    async def propose_booking(self, slot_id: uuid.UUID, customer_name: str) -> ActionResult: ...
+
+    async def propose_cancellation(self, slot_id: uuid.UUID) -> ActionResult: ...
+
+    async def confirm(self) -> ActionResult: ...
+
 
 # Mensagens fixas, para quando não dá para confiar em uma resposta do LLM
 UNVERIFIED = (
@@ -43,14 +72,22 @@ UNVERIFIED = (
 )
 UNAVAILABLE = "Estou com um problema para responder agora. Tente de novo daqui a alguns minutos."
 
-# Uma resposta normal usa 2 chamadas (buscar, responder). O limite impede que um
-# laço do modelo gaste a cota do dia.
-MAX_REQUESTS = 6
+# Uma resposta normal usa 2 ou 3 chamadas. O limite impede que um laço do modelo gaste
+# a cota do dia.
+MAX_REQUESTS = 7
+MAX_SLOTS_SHOWN = 40
 TIMEOUT_SECONDS = 40
 # No plano gratuito, a sobrecarga costuma durar segundos. Vale uma segunda tentativa
 # antes de dizer ao cliente que não dá para responder.
 ATTEMPTS = 2
 PAUSE_SECONDS = 5.0
+# "Agendado!", "já está reservado", "cancelei": só o sistema pode dizer isso
+FALSE_CLAIM = re.compile(
+    r"^\W*(agendad|reservad|marcad|cancelad|confirmad)[oa]\b"
+    r"|\b(agendei|reservei|marquei|cancelei|confirmei)\b"
+    r"|\b(está|foi|ficou|tá)\s+(agendad|reservad|marcad|cancelad|confirmad)[oa]\b",
+    re.IGNORECASE,
+)
 SOURCE_LINE = re.compile(r"^\W*fontes?\W*:.*$", re.IGNORECASE | re.MULTILINE)
 
 
@@ -68,12 +105,14 @@ class Reply:
     kind: ReplyKind
     sources: tuple[SearchHit, ...] = ()
     model: str | None = None
+    # O que aconteceu na agenda, quando a resposta veio do sistema
+    outcome: Outcome | None = None
 
 
 class Draft(BaseModel):
     """O que o modelo devolve, antes da conferência."""
 
-    kind: Literal["answer", "not_found", "chat"]
+    kind: Literal["answer", "schedule", "not_found", "chat"]
     text: str = Field(min_length=1, max_length=1500, description="Mensagem para o cliente")
     sources: list[int] = Field(default=[], description="Números dos trechos usados")
 
@@ -83,18 +122,84 @@ class Deps:
     business: BusinessConfig
     now: datetime
     search: Search
+    agenda: Agenda
+    resources: list[tuple[str, str, str]]
+    pending: PendingRequest | None
     # O que o cliente já disse: números daqui podem ser repetidos (idade, horário)
     customer_texts: list[str]
     found: list[SearchHit] = field(default_factory=list)
     searched: bool = False
+    slots: list[SlotView] = field(default_factory=list)
+    bookings: list[BookingView] | None = None
+    # O que a agenda respondeu: também vale como fonte dos números
+    agenda_texts: list[str] = field(default_factory=list)
 
 
-agent = Agent(deps_type=Deps, output_type=Draft, retries=2)
+async def propose_booking(ctx: RunContext[Deps], slot: int, customer_name: str) -> ActionResult:
+    """Propõe um agendamento. O cliente recebe um resumo e precisa confirmar.
+
+    Args:
+        slot: Número do horário em find_slots.
+        customer_name: Nome que o cliente informou na conversa.
+    """
+    deps = ctx.deps
+    if not 0 < slot <= len(deps.slots):
+        raise _redo("horário inexistente", "Use find_slots e informe um número que apareceu nele.")
+    said = _normalize(" ".join(deps.customer_texts)).split()
+    name = customer_name.strip()
+    if not name or not set(_normalize(name).split()) <= set(said):
+        raise _redo("nome não informado", "O cliente não disse esse nome. Pergunte o nome dele.")
+    slot_id = deps.slots[slot - 1].id
+    # Mesmo horário com outro nome é uma correção, e vale propor de novo
+    if (
+        (waiting := deps.pending)
+        and (waiting.action, waiting.slot_id) == (ProposalAction.BOOK, slot_id)
+        and _normalize(waiting.customer_name) == _normalize(name)
+    ):
+        raise _already_proposed()
+    return await deps.agenda.propose_booking(slot_id, name)
+
+
+async def propose_cancellation(ctx: RunContext[Deps], booking: int) -> ActionResult:
+    """Propõe cancelar um agendamento. O cliente precisa confirmar.
+
+    Args:
+        booking: Número do agendamento em my_bookings.
+    """
+    bookings = ctx.deps.bookings or []
+    if not 0 < booking <= len(bookings):
+        raise _redo("agendamento inexistente", "Use my_bookings e informe um número da lista.")
+    slot_id = bookings[booking - 1].slot_id
+    waiting = ctx.deps.pending
+    if waiting and (waiting.action, waiting.slot_id) == (ProposalAction.CANCEL, slot_id):
+        raise _already_proposed()
+    return await ctx.deps.agenda.propose_cancellation(slot_id)
+
+
+async def confirm_pending(ctx: RunContext[Deps]) -> ActionResult:
+    """Confirma o pedido pendente. Use só se o cliente acabou de dizer que sim."""
+    return await ctx.deps.agenda.confirm()
+
+
+# As três últimas saídas encerram a resposta com um texto escrito pelo sistema
+agent: Agent[Deps, Draft | ActionResult] = Agent(
+    deps_type=Deps,
+    # Com nome explícito: as instruções citam estas saídas
+    output_type=[
+        ToolOutput[Draft](Draft, name="reply"),
+        ToolOutput[ActionResult](propose_booking, name="propose_booking"),
+        ToolOutput[ActionResult](propose_cancellation, name="propose_cancellation"),
+        ToolOutput[ActionResult](confirm_pending, name="confirm_pending"),
+    ],
+    retries=2,
+)
 
 
 @agent.instructions
 def instructions(ctx: RunContext[Deps]) -> str:
-    return build_instructions(ctx.deps.business, ctx.deps.now)
+    deps = ctx.deps
+    pending = deps.pending.summary if deps.pending else None
+    return build_instructions(deps.business, deps.now, deps.resources, pending)
 
 
 @agent.tool
@@ -115,12 +220,62 @@ async def search_documents(ctx: RunContext[Deps], query: str) -> str:
     return "\n".join(lines) or "Nenhum trecho encontrado."
 
 
-@agent.output_validator
-def check_grounding(ctx: RunContext[Deps], draft: Draft) -> Draft:
-    """Barra a resposta que não se apoia nos documentos. O modelo tem de refazer."""
+@agent.tool
+async def find_slots(ctx: RunContext[Deps], names: list[str], start: date, end: date) -> str:
+    """Consulta os horários com vaga, numerados.
+
+    Args:
+        names: Nomes exatos do que o cliente quer reservar. Vazio procura em todos.
+        start: Primeiro dia.
+        end: Último dia, incluído.
+    """
     deps = ctx.deps
-    if draft.kind != "chat" and not deps.searched:
+    known = [name for name, _, _ in deps.resources]
+    if unknown := set(names) - set(known):
+        return f"Não existe: {', '.join(sorted(unknown))}. Os nomes são: {', '.join(known)}."
+    found = await deps.agenda.open_slots(names, start, end)
+    if not found:
+        text = "Nenhum horário livre nesse período. A agenda abre com até 14 dias de antecedência."
+        deps.agenda_texts.append(text)
+        return text
+    first = len(deps.slots) + 1
+    shown = found[:MAX_SLOTS_SHOWN]
+    deps.slots += shown
+    texts = [str(slot) for slot in shown]
+    deps.agenda_texts += texts
+    lines = [f"{number}. {text}" for number, text in enumerate(texts, start=first)]
+    if len(found) > len(shown):
+        lines.append("Há mais horários. Consulte menos dias ou nomes para ver o resto.")
+    return "\n".join(lines)
+
+
+@agent.tool
+async def my_bookings(ctx: RunContext[Deps]) -> str:
+    """Lista os próximos agendamentos deste cliente, numerados."""
+    deps = ctx.deps
+    deps.bookings = await deps.agenda.my_bookings()
+    texts = [str(booking) for booking in deps.bookings] or ["O cliente não tem agendamentos."]
+    deps.agenda_texts += texts
+    return "\n".join(f"{number}. {text}" for number, text in enumerate(texts, start=1))
+
+
+@agent.output_validator
+def check_grounding(ctx: RunContext[Deps], draft: Draft | ActionResult) -> Draft | ActionResult:
+    """Barra a resposta que não se apoia nos documentos. O modelo tem de refazer."""
+    if isinstance(draft, ActionResult):
+        return draft  # texto do sistema, não do modelo
+
+    deps = ctx.deps
+    if draft.kind == "schedule" and not deps.agenda_texts:
+        raise _redo("sem agenda", "Use find_slots ou my_bookings antes de falar da agenda.")
+    if draft.kind in ("answer", "not_found") and not (deps.searched or deps.agenda_texts):
         raise _redo("sem busca", "Use search_documents antes de responder.")
+    if deps.bookings is None and FALSE_CLAIM.search(draft.text):
+        raise _redo(
+            "agendamento não feito",
+            "Nada foi agendado nem cancelado. Use propose_booking, propose_cancellation ou"
+            " confirm_pending, ou diga o que falta.",
+        )
 
     cited = [deps.found[number - 1] for number in draft.sources if 0 < number <= len(deps.found)]
     if draft.kind == "answer" and (not cited or len(cited) != len(draft.sources)):
@@ -135,16 +290,26 @@ def check_grounding(ctx: RunContext[Deps], draft: Draft) -> Draft:
     moment = " ".join(describe_moment(deps.now).values())
     invented = unsupported_figures(
         draft.text,
-        sources=[hit.content for hit in cited],
+        sources=[*(hit.content for hit in cited), *deps.agenda_texts],
         conversation=[*deps.customer_texts, moment],
     )
     if invented:
         raise _redo(
             "número fora da fonte",
-            f"Estes números não estão nos trechos citados: {', '.join(invented)}. Use só os que"
-            " aparecem neles e cite o trecho de onde saíram, ou use not_found.",
+            f"Estes números não estão nos trechos citados nem na agenda: {', '.join(invented)}."
+            " Use só os que aparecem neles e cite o trecho de onde saíram, ou use not_found.",
         )
     return draft
+
+
+def _already_proposed() -> ModelRetry:
+    # "Pode cancelar" depois de "Quer mesmo cancelar?" é um sim, e não um pedido novo.
+    # Quem decide é o modelo, que leu a mensagem; aqui só se evita perguntar duas vezes.
+    return _redo(
+        "proposta repetida",
+        "O cliente já recebeu essa proposta. Se a mensagem dele concorda, use confirm_pending."
+        " Se não, responda em reply.",
+    )
 
 
 def _redo(reason: str, instruction: str) -> ModelRetry:
@@ -163,11 +328,12 @@ class Assistant:
         history: Sequence[Turn],
         business: BusinessConfig,
         search: Search,
+        agenda: Agenda,
         now: datetime | None = None,
     ) -> Reply:
         """Nunca levanta erro do LLM: na dúvida, devolve uma mensagem fixa."""
         for attempt in range(1, ATTEMPTS + 1):
-            reply = await self._try_reply(question, history, business, search, now)
+            reply = await self._try_reply(question, history, business, search, agenda, now)
             if reply.kind != "unavailable" or attempt == ATTEMPTS:
                 break
             await asyncio.sleep(PAUSE_SECONDS)
@@ -179,12 +345,16 @@ class Assistant:
         history: Sequence[Turn],
         business: BusinessConfig,
         search: Search,
+        agenda: Agenda,
         now: datetime | None,
     ) -> Reply:
         deps = Deps(
             business=business,
             now=now or datetime.now(business.zone),
             search=search,
+            agenda=agenda,
+            resources=await agenda.resources(),
+            pending=await agenda.pending(),
             customer_texts=[turn.text for turn in history if turn.from_customer] + [question],
         )
         try:
@@ -208,7 +378,11 @@ class Assistant:
             logger.error("falha do agente: %s", _describe(error))
             return Reply(UNAVAILABLE, "unavailable")
 
+        model = result.response.model_name
         draft = result.output
+        if isinstance(draft, ActionResult):
+            return Reply(draft.message, "action", model=model, outcome=draft.outcome)
+
         sources = tuple(dict.fromkeys(deps.found[number - 1] for number in draft.sources))
         text = SOURCE_LINE.sub("", draft.text).replace("**", "").strip()
         if draft.kind == "answer":
@@ -216,7 +390,7 @@ class Assistant:
             text += f"\n\nFonte: {', '.join(titles)}"
         else:
             sources = ()
-        return Reply(text, draft.kind, sources, result.response.model_name)
+        return Reply(text, draft.kind, sources, model)
 
 
 def _to_messages(history: Sequence[Turn]) -> list[ModelMessage]:
@@ -235,3 +409,9 @@ def _describe(error: BaseException) -> str:
     status = getattr(error, "status_code", None)
     name = getattr(error, "model_name", None)
     return " ".join(str(part) for part in (type(error).__name__, name, status) if part)
+
+
+def _normalize(text: str) -> str:
+    """Minúsculas, sem acento nem pontuação, para comparar nomes."""
+    plain = unicodedata.normalize("NFD", text.lower())
+    return re.sub(r"[^a-z\s]", " ", "".join(c for c in plain if not unicodedata.combining(c)))

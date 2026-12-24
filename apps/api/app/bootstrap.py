@@ -21,6 +21,7 @@ from app.queue.base import TaskQueue
 from app.queue.inprocess import InProcessQueue
 from app.rag.embeddings import FastEmbedder
 from app.rag.search import DocumentSearch
+from app.services import slots
 from app.services.answering import AgentResponder
 from app.services.messages import MessageProcessor, Responder
 
@@ -44,7 +45,7 @@ async def build_responder(
     # continua respondendo enquanto isso.
     embedder = await asyncio.to_thread(FastEmbedder, settings.embedding_cache_dir)
     return AgentResponder(
-        Assistant(build_model(settings.llm_models)), DocumentSearch(sessions, embedder)
+        Assistant(build_model(settings.llm_models)), DocumentSearch(sessions, embedder), sessions
     )
 
 
@@ -54,6 +55,7 @@ async def open_processor(
 ) -> AsyncIterator[MessageProcessor]:
     engine = create_engine(settings.database_url)
     sessions = create_session_factory(engine)
+    agenda = asyncio.create_task(slots.keep_fresh(sessions, settings.tenant_slug))
     try:
         yield MessageProcessor(
             sessions=sessions,
@@ -62,6 +64,8 @@ async def open_processor(
             respond=await build_responder(settings, sessions),
         )
     finally:
+        agenda.cancel()
+        await asyncio.gather(agenda, return_exceptions=True)
         await engine.dispose()
 
 
