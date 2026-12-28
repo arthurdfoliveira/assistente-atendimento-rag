@@ -253,11 +253,12 @@ async def test_webhook_ate_a_resposta_no_modo_de_producao(
     telegram_texto: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def fake_build(*_: object) -> FakeResponder:
-        return responder
+    async def no_embedder(settings: Settings) -> None:
+        return None
 
     # Sem isto, a API baixaria o modelo de embedding e montaria o LLM
-    monkeypatch.setattr(bootstrap, "build_responder", fake_build)
+    monkeypatch.setattr(bootstrap, "build_embedder", no_embedder)
+    monkeypatch.setattr(bootstrap, "build_responder", lambda *_: responder)
     settings = Settings(
         app_env="test",
         queue_backend="inprocess",

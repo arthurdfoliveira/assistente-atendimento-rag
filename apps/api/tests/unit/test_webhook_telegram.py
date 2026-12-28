@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +12,7 @@ from app.channels.telegram import SECRET_HEADER
 from app.core.config import Settings
 from app.main import create_app
 from app.queue.base import QueueUnavailableError
-from app.routers.webhooks import get_queue
+from app.routers.deps import get_queue
 
 SECRET = "segredo-de-teste"
 URL = "/webhooks/telegram"
@@ -26,6 +27,9 @@ class FakeQueue:
         if not self.available:
             raise QueueUnavailableError
         self.messages.append(message)
+
+    async def enqueue_document(self, document_id: UUID) -> None:
+        raise NotImplementedError
 
 
 @pytest.fixture

@@ -1,7 +1,8 @@
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import func, or_, select, text, true
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -116,3 +117,58 @@ def add_reply(
 
 async def mark_processed(session: AsyncSession, message: Message) -> None:
     message.processed_at = await session.scalar(select(func.clock_timestamp()))
+
+
+# --- painel ---
+
+
+async def list_page(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    status: ConversationStatus | None,
+    limit: int,
+    offset: int,
+) -> Sequence[tuple[Conversation, str, datetime]]:
+    """As conversas e a última mensagem de cada uma, da mais recente para a mais antiga."""
+    # LATERAL: para cada conversa, busca só a última mensagem, pelo índice
+    last = (
+        select(Message.content, Message.created_at)
+        .where(Message.conversation_id == Conversation.id)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+        .lateral()
+    )
+    query = (
+        select(Conversation, last.c.content, last.c.created_at)
+        .join(last, true())
+        .where(Conversation.tenant_id == tenant_id)
+        .order_by(last.c.created_at.desc(), Conversation.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    if status is not None:
+        query = query.where(Conversation.status == status)
+    return [(row[0], row[1], row[2]) for row in (await session.execute(query)).all()]
+
+
+async def get(
+    session: AsyncSession, tenant_id: uuid.UUID, conversation_id: uuid.UUID
+) -> Conversation | None:
+    query = select(Conversation).where(
+        Conversation.tenant_id == tenant_id, Conversation.id == conversation_id
+    )
+    return (await session.scalars(query)).one_or_none()
+
+
+MAX_HISTORY = 500
+
+
+async def history(session: AsyncSession, conversation_id: uuid.UUID) -> Sequence[Message]:
+    """As mensagens da conversa, em ordem. Só as últimas, se for enorme."""
+    query = (
+        select(Message)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.desc())
+        .limit(MAX_HISTORY)
+    )
+    return (await session.scalars(query)).all()[::-1]

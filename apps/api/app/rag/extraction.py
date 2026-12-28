@@ -6,6 +6,8 @@ from pathlib import PurePath
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
+SUPPORTED_SUFFIXES = {".pdf", ".md", ".txt"}
+
 
 class DocumentError(Exception):
     """O arquivo não pode ser usado. A mensagem é escrita para quem o enviou."""

@@ -47,7 +47,7 @@ async def add_tenant(
         document = Document(
             tenant_id=tenant.id, title="Guia", filename=f"{slug}.md", content_hash=slug
         )
-        await documents.add(session, document, chunks)
+        await documents.mark_ready(session, document, chunks)
     return tenant
 
 

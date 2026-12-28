@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.redis import RedisContainer
 
 from app.core.database import create_engine, create_session_factory
 from app.models import Tenant
@@ -71,3 +72,9 @@ async def sessions(migrated_url: str) -> AsyncIterator[async_sessionmaker[AsyncS
     async with engine.begin() as connection:
         await connection.execute(text("TRUNCATE tenants CASCADE"))
     await engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def redis_url() -> Iterator[str]:
+    with RedisContainer("redis:7-alpine") as container:
+        yield f"redis://{container.get_container_host_ip()}:{container.get_exposed_port(6379)}/0"

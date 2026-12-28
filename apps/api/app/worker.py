@@ -5,6 +5,7 @@ usado: a própria API processa.
 """
 
 import logging
+import uuid
 from contextlib import AsyncExitStack
 from typing import Any, ClassVar
 
@@ -12,12 +13,12 @@ import httpx2
 from arq import Retry, func
 from arq.connections import RedisSettings
 
-from app.bootstrap import build_channels, open_processor
+from app.bootstrap import build_channels, open_processors
 from app.channels.base import IncomingMessage
 from app.core.config import get_settings
 from app.core.logging import configure_logging
-from app.queue.arq import JOB_NAME, deserialize, serialize
-from app.queue.base import MAX_ATTEMPTS, MessageHandler, retry_delay
+from app.queue.arq import DOCUMENT_JOB_NAME, JOB_NAME, deserialize, serialize
+from app.queue.base import MAX_ATTEMPTS, DocumentHandler, MessageHandler, retry_delay
 
 logger = logging.getLogger(__name__)
 
@@ -38,15 +39,22 @@ async def process_message(ctx: dict[str, Any], payload: dict[str, Any]) -> None:
         raise Retry(defer=retry_delay(attempt)) from error
 
 
+async def process_document(ctx: dict[str, Any], document_id: str) -> None:
+    # O processador guarda o erro no próprio documento, então não há o que repetir aqui
+    handler: DocumentHandler = ctx["document_handler"]
+    await handler(uuid.UUID(document_id))
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     configure_logging()
     settings = get_settings()
     resources = AsyncExitStack[bool | None]()
     http = await resources.enter_async_context(httpx2.AsyncClient(timeout=10))
-    processor = await resources.enter_async_context(
-        open_processor(settings, build_channels(settings, http))
+    processors = await resources.enter_async_context(
+        open_processors(settings, build_channels(settings, http))
     )
-    ctx["handler"] = processor.process
+    ctx["handler"] = processors.messages.process
+    ctx["document_handler"] = processors.documents.process
     ctx["resources"] = resources
 
 
@@ -55,7 +63,10 @@ async def shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar = [func(process_message, name=JOB_NAME, max_tries=MAX_ATTEMPTS)]
+    functions: ClassVar = [
+        func(process_message, name=JOB_NAME, max_tries=MAX_ATTEMPTS),
+        func(process_document, name=DOCUMENT_JOB_NAME, max_tries=MAX_ATTEMPTS),
+    ]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

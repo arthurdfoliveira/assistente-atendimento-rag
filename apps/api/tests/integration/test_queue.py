@@ -3,13 +3,12 @@
 import asyncio
 import logging
 import socket
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 
 import pytest
 from arq import func
 from arq.worker import Worker
-from testcontainers.community.redis import RedisContainer
 
 from app.channels.base import IncomingMessage
 from app.core.logging import configure_logging
@@ -44,12 +43,6 @@ class Harness:
     queue: TaskQueue
     handler: Recorder
     run: Callable[[], Awaitable[None]]  # processa tudo o que está na fila
-
-
-@pytest.fixture(scope="module")
-def redis_url() -> Iterator[str]:
-    with RedisContainer("redis:7-alpine") as container:
-        yield f"redis://{container.get_container_host_ip()}:{container.get_exposed_port(6379)}/0"
 
 
 @pytest.fixture(autouse=True)

@@ -10,13 +10,14 @@ NICHO ?= academia
 export PYDANTIC_AI_NO_BANNER := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help env db dev down logs test test-unit test-integration lint fmt seed busca eval-busca conversa evals agendamentos atendimentos migrate migration telegram-webhook
+.PHONY: help env db dev down logs test test-unit test-integration lint fmt seed busca eval-busca conversa evals agendamentos atendimentos usuario migrate migration telegram-webhook
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
 
 env: ## Cria o .env a partir do .env.example, se ainda não existir
 	@test -f .env || (cp .env.example .env && echo ".env criado a partir do .env.example")
+	@grep -q '^JWT_SECRET=.' .env || (python3 -c "import secrets; print('\n# Assina a sessão do painel. Gerado por make env\nJWT_SECRET=' + secrets.token_urlsafe(48))" >> .env && echo "JWT_SECRET gerado no .env")
 
 db: env ## Sobe só o banco e espera ele ficar pronto
 	@docker compose up -d --wait postgres >/dev/null 2>&1 || \
@@ -78,6 +79,10 @@ agendamentos: db ## Lista as reservas confirmadas que estão no banco
 
 atendimentos: db ## Lista quem está esperando um atendente
 	@docker compose exec -T postgres psql -U app -d app -c "select c.customer_name as cliente, c.channel as canal, h.reason as motivo, to_char(h.created_at at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI') as desde, (select left(m.content, 60) from messages m where m.conversation_id = c.id and m.role = 'customer' order by m.created_at desc limit 1) as ultima_mensagem from handoffs h join conversations c on c.id = h.conversation_id where h.resolved_at is null order by h.created_at"
+
+usuario: migrate ## Cria ou troca a senha de um usuário do painel (uso: make usuario EMAIL=voce@exemplo.com)
+	@test -n "$(EMAIL)" || (echo 'Uso: make usuario EMAIL=voce@exemplo.com' && exit 1)
+	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.create_user "$(EMAIL)"
 
 telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
 	@test -n "$(URL)" || (echo "Uso: make telegram-webhook URL=https://xxxx.trycloudflare.com" && exit 1)

@@ -11,7 +11,7 @@ import asyncio
 import uuid
 
 from app.agent.assistant import Turn
-from app.bootstrap import build_responder
+from app.bootstrap import build_embedder, build_responder
 from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
 from app.core.logging import configure_logging
@@ -30,7 +30,7 @@ async def main() -> None:
         async with sessions.begin() as session:
             tenant = await tenants.get_or_create(session, settings.tenant_slug)
             await slots.refresh(session, tenant)
-        respond = await build_responder(settings, sessions)
+        respond = build_responder(settings, sessions, await build_embedder(settings))
 
         print(f"Conversando com {tenant.name}. Escreva 'sair' para terminar.")
         history: list[Turn] = []

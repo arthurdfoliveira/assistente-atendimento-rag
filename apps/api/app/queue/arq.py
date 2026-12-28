@@ -1,6 +1,7 @@
 """Fila no Redis com arq. O worker roda em outro processo (app/worker.py)."""
 
 import json
+import uuid
 from typing import Any
 
 from arq import ArqRedis
@@ -10,8 +11,9 @@ from redis.exceptions import RedisError
 from app.channels.base import IncomingMessage
 from app.queue.base import QueueUnavailableError
 
-# Nome da função registrada em app/worker.py
+# Nomes das funções registradas em app/worker.py
 JOB_NAME = "process_message"
+DOCUMENT_JOB_NAME = "process_document"
 
 
 def serialize(data: dict[str, Any]) -> bytes:
@@ -37,13 +39,15 @@ class ArqQueue:
         self._redis = redis
 
     async def enqueue(self, message: IncomingMessage) -> None:
+        # Com o mesmo _job_id, o arq ignora a repetição. É só um primeiro filtro: a
+        # garantia de verdade é a restrição UNIQUE do banco.
+        await self._add(JOB_NAME, message.model_dump(mode="json"), _job_id=message.key)
+
+    async def enqueue_document(self, document_id: uuid.UUID) -> None:
+        await self._add(DOCUMENT_JOB_NAME, str(document_id))
+
+    async def _add(self, name: str, *args: Any, **options: Any) -> None:
         try:
-            # Com o mesmo _job_id, o arq ignora a repetição. É só um primeiro
-            # filtro: a garantia de verdade é a restrição UNIQUE do banco.
-            await self._redis.enqueue_job(
-                JOB_NAME,
-                message.model_dump(mode="json"),
-                _job_id=message.key,
-            )
+            await self._redis.enqueue_job(name, *args, **options)
         except (RedisError, OSError) as error:
             raise QueueUnavailableError("Redis indisponível") from error

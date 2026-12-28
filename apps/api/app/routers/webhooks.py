@@ -12,7 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.channels.base import Channel
 from app.channels.telegram import TelegramChannel
-from app.queue.base import QueueUnavailableError, TaskQueue
+from app.queue.base import QueueUnavailableError
+from app.routers.deps import QueueDep
 from app.schemas.webhooks import WebhookAck
 
 logger = logging.getLogger(__name__)
@@ -27,16 +28,11 @@ def get_telegram_channel(request: Request) -> Channel:
     return channel
 
 
-def get_queue(request: Request) -> TaskQueue:
-    queue: TaskQueue = request.app.state.queue
-    return queue
-
-
 @router.post("/telegram", response_model=WebhookAck)
 async def telegram_webhook(
     request: Request,
     channel: Annotated[Channel, Depends(get_telegram_channel)],
-    queue: Annotated[TaskQueue, Depends(get_queue)],
+    queue: QueueDep,
 ) -> WebhookAck:
     body = await request.body()
     if not channel.verify(request.headers, body):

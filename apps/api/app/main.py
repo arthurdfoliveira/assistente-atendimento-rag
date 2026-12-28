@@ -13,8 +13,10 @@ from pydantic import BaseModel
 
 from app.bootstrap import build_channels, open_queue
 from app.core.config import Settings, get_settings
+from app.core.database import create_engine, create_session_factory
 from app.core.logging import configure_logging
-from app.routers import webhooks
+from app.queue.arq import create_redis
+from app.routers import auth, conversations, documents, webhooks
 
 
 class HealthResponse(BaseModel):
@@ -27,21 +29,39 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     # Um cliente HTTP para o app inteiro: reaproveita conexões em vez de abrir
     # uma por requisição, e é fechado direito quando o servidor para.
-    async with httpx2.AsyncClient(timeout=10) as http:
-        channels = build_channels(settings, http)
-        async with open_queue(settings, channels) as queue:
-            app.state.channels = channels
-            app.state.queue = queue
-            yield
+    engine = create_engine(settings.database_url)
+    redis = create_redis(settings.redis_url)
+    try:
+        async with httpx2.AsyncClient(timeout=10) as http:
+            channels = build_channels(settings, http)
+            async with open_queue(settings, channels, redis) as queue:
+                app.state.channels = channels
+                app.state.queue = queue
+                app.state.redis = redis
+                app.state.sessions = create_session_factory(engine)
+                yield
+    finally:
+        await redis.aclose()
+        await engine.dispose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
     settings = settings or get_settings()
 
-    app = FastAPI(title="Assistente de atendimento", version="0.1.0", lifespan=lifespan)
+    in_production = settings.app_env == "production"
+    app = FastAPI(
+        title="Assistente de atendimento",
+        version="0.1.0",
+        lifespan=lifespan,
+        # A documentação interativa é ótima em desenvolvimento e um mapa para atacantes
+        openapi_url=None if in_production else "/openapi.json",
+        # O nome da função vira o nome no cliente do front: curto e estável
+        generate_unique_id_function=lambda route: route.name,
+    )
     app.state.settings = settings
-    app.include_router(webhooks.router)
+    for router in (webhooks.router, auth.router, documents.router, conversations.router):
+        app.include_router(router)
 
     @app.get("/health", response_model=HealthResponse, tags=["infra"])
     async def health() -> HealthResponse:

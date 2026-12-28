@@ -22,7 +22,7 @@ import yaml
 from sqlalchemy import delete
 
 from app.agent.assistant import Reply, Turn
-from app.bootstrap import build_responder
+from app.bootstrap import build_embedder, build_responder
 from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
 from app.core.logging import configure_logging
@@ -161,7 +161,7 @@ async def main(cases: Sequence[dict[str, Any]]) -> int:
         async with sessions.begin() as session:
             tenant = await tenants.get_or_create(session, settings.tenant_slug)
             await slots.refresh(session, tenant)
-        runner = Runner(await build_responder(settings, sessions), tenant)
+        runner = Runner(build_responder(settings, sessions, await build_embedder(settings)), tenant)
 
         for number, case in enumerate(cases, start=1):
             label = f"[{number}/{len(cases)}] {case['id']}"
