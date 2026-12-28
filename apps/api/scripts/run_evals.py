@@ -6,17 +6,24 @@ isso só roda sob demanda, nunca em push.
 Uso (pela raiz do repositório):
     make evals                  # tudo o que o agente já sabe fazer
     make evals TAGS=planos,regras
+    make evals SALVAR=1         # guarda a nota em evals/resultados
+
+Todas as respostas ficam em .cache/evals/respostas.md. Vale ler também as aprovadas: as
+regras conferem fonte, números e ações, mas não pegam todo erro.
 """
 
 import argparse
 import asyncio
+import subprocess
 import sys
 import time
 import uuid
 from collections import Counter
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import yaml
 from sqlalchemy import delete
@@ -33,6 +40,7 @@ from app.services import slots
 from app.services.answering import AgentResponder, Inquiry, Search
 from app.services.messages import HISTORY_LIMIT
 from app.services.seeding import SEED_PREFIX
+from scripts.eval_report import CaseResult, EvalRun, markdown
 
 # Cliente fictício: o que ele agendar é apagado no fim
 CHANNEL = "eval"
@@ -90,7 +98,11 @@ def _check_text(rules: dict[str, Any], reply: Reply) -> list[str]:
 
 
 def load_cases(paths: Sequence[Path], tags: Sequence[str]) -> list[dict[str, Any]]:
-    cases = [case for path in paths for case in yaml.safe_load(path.read_text(encoding="utf-8"))]
+    cases = [
+        {**case, "conjunto": path.stem}
+        for path in paths
+        for case in yaml.safe_load(path.read_text(encoding="utf-8"))
+    ]
     return [case for case in cases if not tags or set(tags) & set(case["tags"])]
 
 
@@ -150,13 +162,15 @@ class Runner:
         return reply
 
 
-async def main(cases: Sequence[dict[str, Any]]) -> int:
+async def main(cases: Sequence[dict[str, Any]]) -> tuple[EvalRun, str]:
+    """A nota e a transcrição de todas as conversas."""
     configure_logging()
     settings = Settings()
     engine = create_engine(settings.database_url)
     sessions = create_session_factory(engine)
-    passed, unanswered, outages = 0, 0, 0
-    failures: list[str] = []
+    results: list[CaseResult] = []
+    transcript: list[str] = []
+    outages = 0
     try:
         async with sessions.begin() as session:
             tenant = await tenants.get_or_create(session, settings.tenant_slug)
@@ -164,51 +178,89 @@ async def main(cases: Sequence[dict[str, Any]]) -> int:
         runner = Runner(build_responder(settings, sessions, await build_embedder(settings)), tenant)
 
         for number, case in enumerate(cases, start=1):
-            label = f"[{number}/{len(cases)}] {case['id']}"
-            result = await runner.run(case)
-            if result is None:
-                unanswered += 1
-                outages += 1
-                print(f"{label}: LLM fora do ar", flush=True)
-                if outages == MAX_OUTAGES:
-                    print("Parando: a cota do dia deve ter acabado.")
-                    break
-                continue
-            outages = 0
-            problems, turns = result
-            passed += not problems
-            print(f"{label}: {'falhou' if problems else 'ok'}", flush=True)
-            if problems:
-                talk = [
-                    f"{'cliente' if turn.from_customer else 'bot'}: {turn.text}" for turn in turns
-                ]
-                failures.append("\n  ".join([case["id"], *problems, "---", *talk]))
+            # Depois de várias quedas seguidas a cota acabou: o resto conta como sem resposta
+            answer = await runner.run(case) if outages < MAX_OUTAGES else None
+            outages = outages + 1 if answer is None else 0
+            problems, turns = answer or ([], [])
+            result = CaseResult(
+                id=case["id"],
+                conjunto=case["conjunto"],
+                assunto=case["tags"][0],
+                resultado="sem_resposta" if answer is None else "errou" if problems else "acertou",
+                problemas=problems,
+            )
+            results.append(result)
+            print(f"[{number}/{len(cases)}] {result.id}: {result.resultado}", flush=True)
+            transcript.append(_describe(case, result, turns))
     finally:
         async with sessions.begin() as session:
             for table in (Booking, BookingProposal):
                 await session.execute(delete(table).where(table.channel == CHANNEL))
         await engine.dispose()
 
-    print(f"\nAcertos: {passed} de {len(cases)}")
-    if unanswered:
-        print(f"Sem resposta do LLM: {unanswered}")
     durations = sorted(runner.durations)
-    print(
-        f"Tempo de resposta: {durations[len(durations) // 2]:.1f} s (mediana),"
-        f" {durations[-1]:.1f} s (pior)"
+    run = EvalRun(
+        data=datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat(),
+        versao=_version(),
+        modelos=dict(runner.models),
+        tempo_mediano=round(durations[len(durations) // 2], 1),
+        tempo_pior=round(durations[-1], 1),
+        casos=results,
     )
-    print("Modelos: " + ", ".join(f"{name} ({count})" for name, count in runner.models.items()))
-    if failures:
-        print("\n" + "\n\n".join(failures))
-    return 0 if passed == len(cases) else 1
+    return run, "\n\n".join(transcript)
 
 
-if __name__ == "__main__":
+def _describe(case: dict[str, Any], result: CaseResult, turns: Sequence[Turn]) -> str:
+    lines = [f"## {result.id}: {result.resultado}", *result.problemas]
+    if expected := case.get("esperado"):
+        lines.append(f"esperado: {expected}")
+    lines += [f"{'cliente' if turn.from_customer else 'bot'}: {turn.text}" for turn in turns]
+    return "\n".join(lines)
+
+
+def _version() -> str:
+    command = ["git", "rev-parse", "--short", "HEAD"]
+    return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()  # noqa: S603
+
+
+def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", type=Path, nargs="+")
     parser.add_argument("--tags", default="", help="só estas tags, separadas por vírgula")
-    args = parser.parse_args()
+    parser.add_argument("--respostas", type=Path, required=True, help="onde gravar as conversas")
+    parser.add_argument("--salvar", type=Path, help="pasta onde guardar a nota")
+    parser.add_argument("--resumo", type=Path, help="arquivo que recebe a tabela em Markdown")
+    parser.add_argument("--minimo", type=int, default=90, help="%% de acerto para não falhar")
+    return parser.parse_args()
+
+
+if __name__ == "__main__":
+    args = _parse_args()
     selected = load_cases(args.files, [tag for tag in args.tags.split(",") if tag])
     if not selected:
         sys.exit("Nenhuma pergunta com essas tags.")
-    sys.exit(asyncio.run(main(selected)))
+    run, transcript = asyncio.run(main(selected))
+
+    args.respostas.parent.mkdir(parents=True, exist_ok=True)
+    args.respostas.write_text(transcript + "\n", encoding="utf-8")
+    if args.salvar:
+        args.salvar.mkdir(parents=True, exist_ok=True)
+        path = args.salvar / f"{run.data}.json"
+        # Não sobrescreve: a primeira nota das perguntas novas é a que vale
+        for number in range(2, 100):
+            if not path.exists():
+                break
+            path = args.salvar / f"{run.data}-{number}.json"
+        path.write_text(run.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        print(f"Nota guardada em {path}")
+    if args.resumo:
+        with args.resumo.open("a", encoding="utf-8") as summary:
+            summary.write(markdown(run) + "\n")
+
+    print("\n" + markdown(run))
+    for case in run.casos:
+        if case.problemas:
+            print(f"\n{case.id}: " + "; ".join(case.problemas))
+    # Aqui a falta de resposta também conta: com metade sem responder, não houve avaliação
+    passed = sum(case.resultado == "acertou" for case in run.casos)
+    sys.exit(0 if 100 * passed >= args.minimo * len(run.casos) else 1)

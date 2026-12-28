@@ -1,0 +1,61 @@
+# Avalia as respostas do bot com a IA de verdade. Gasta a cota gratuita do dia, então roda
+# SÓ quando alguém clica em "Run workflow", nunca em push ou PR (regra do CLAUDE.md).
+name: Evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      assunto:
+        description: "O que avaliar (tudo gasta cerca de 250 chamadas)"
+        type: choice
+        default: ataque
+        options: [tudo, nova, ataque, conversa, agenda, handoff, horario, planos, regras]
+
+# Duas rodadas juntas disputariam a mesma cota
+concurrency:
+  group: evals
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    name: Avaliar o agente
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      TAGS: ${{ inputs.assunto != 'tudo' && inputs.assunto || '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Conferir as chaves
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Cadastre GEMINI_API_KEY em Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+
+      - name: Instalar uv (com cache pelo uv.lock)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+
+      - name: Carregar o negócio de demonstração
+        run: make seed
+
+      - name: Avaliar
+        run: make evals RESUMO="$GITHUB_STEP_SUMMARY"
+
+      # As conversas usam só dados fictícios
+      - name: Guardar as respostas
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: respostas
+          path: .cache/evals/respostas.md
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

@@ -12,7 +12,7 @@ NICHO ?= academia
 export PYDANTIC_AI_NO_BANNER := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help env db dev down logs test test-unit test-integration test-web lint lint-api lint-web fmt tipos seed busca eval-busca conversa evals agendamentos atendimentos usuario migrate migration telegram-webhook whatsapp-sandbox
+.PHONY: help env db dev down logs test test-unit test-integration test-web lint lint-api lint-web fmt tipos seed busca eval-busca conversa evals evals-readme agendamentos atendimentos usuario migrate migration telegram-webhook whatsapp-sandbox
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -91,8 +91,15 @@ eval-busca: db ## Mede a busca com as perguntas dos evals (sem LLM, de graça)
 conversa: db ## Conversa com o bot no terminal, sem Telegram (gasta a cota do LLM)
 	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.chat
 
-evals: db ## Avalia o agente com o LLM real (uso: make evals ou make evals TAGS=planos)
-	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.run_evals ../../evals/perguntas.yaml ../../evals/conversas.yaml ../../evals/ataques.yaml --tags "$(TAGS)"
+EVALS := $(addprefix ../../evals/,$(addsuffix .yaml,novas perguntas conversas ataques))
+
+evals: db ## Avalia o agente com o LLM real (uso: make evals, make evals TAGS=planos, make evals SALVAR=1)
+	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.run_evals $(EVALS) --tags "$(TAGS)" \
+		--respostas ../../.cache/evals/respostas.md $(if $(SALVAR),--salvar ../../evals/resultados) $(if $(RESUMO),--resumo "$(RESUMO)")
+
+evals-readme: ## Põe no README a nota de uma rodada (uso: make evals-readme RESULTADO=evals/resultados/2026-12-28.json)
+	@test -n "$(RESULTADO)" || (echo "Uso: make evals-readme RESULTADO=evals/resultados/<data>.json" && exit 1)
+	@$(UV) python -m scripts.eval_report "$(abspath $(RESULTADO))"
 
 agendamentos: db ## Lista as reservas confirmadas que estão no banco
 	@docker compose exec -T postgres psql -U app -d app -c "select r.name as recurso, to_char(s.starts_at at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI') as quando, b.customer_name as cliente, b.channel as canal from bookings b join slots s on s.id = b.slot_id join resources r on r.id = s.resource_id where b.status = 'confirmed' order by s.starts_at"
