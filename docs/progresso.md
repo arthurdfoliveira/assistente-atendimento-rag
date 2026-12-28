@@ -417,6 +417,7 @@ rodada completa** depois das correções: a cota do dia acabou.
 
 ### Pendências
 
+- [x] Arthur testar o chat no navegador, com resposta do atendente.
 - [ ] Arthur criar o app na Meta e testar, seguindo [whatsapp.md](whatsapp.md).
 - [ ] Conferir se o nono dígito do celular atrapalha o envio (código 131030).
 - [ ] Limite de mensagens por visitante (sessão 13): **o chat não pode ir ao ar sem ele.**

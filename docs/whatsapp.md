@@ -12,8 +12,10 @@ Você precisa de uma conta do Facebook e de um celular com WhatsApp.
 
 ## 1. Criar o app
 
-1. Entre em <https://developers.facebook.com/apps>. No primeiro acesso, a Meta pede para
-   você se registrar como desenvolvedor.
+1. Entre em <https://developers.facebook.com>, clique em **Login** e use a sua conta do
+   Facebook. No primeiro acesso, clique em **Get Started** (ou **Começar**) e conclua o
+   registro de desenvolvedor. Só depois abra <https://developers.facebook.com/apps>: sem
+   login, esse endereço mostra "O link que você clicou é inválido".
 2. Clique em **Create App** e preencha nome e e-mail.
 3. Escolha **Connect with customers through WhatsApp**.
 4. Selecione um portfólio de negócios ou crie um. Verificar a empresa não é necessário.
