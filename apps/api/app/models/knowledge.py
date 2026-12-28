@@ -4,7 +4,16 @@ import uuid
 from enum import StrEnum
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import CheckConstraint, Computed, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    Computed,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -35,6 +44,10 @@ class Document(IdMixin, TenantMixin, CreatedAtMixin, Base):
     status: Mapped[DocumentStatus] = mapped_column(
         text_enum(DocumentStatus, "status"), server_default=DocumentStatus.PENDING.value
     )
+    # Por que falhou, em palavras para quem enviou
+    error: Mapped[str | None] = mapped_column(String(300))
+    # O arquivo enviado, só até ser processado. Não é carregado nas listagens.
+    content: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
 
 
 class Chunk(IdMixin, TenantMixin, CreatedAtMixin, Base):

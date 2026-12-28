@@ -17,6 +17,7 @@ from app.models.scheduling import (
     Slot,
 )
 from app.models.tenant import Tenant
+from app.models.user import User
 
 __all__ = [
     "EMBEDDING_DIM",
@@ -38,4 +39,5 @@ __all__ = [
     "Resource",
     "Slot",
     "Tenant",
+    "User",
 ]
