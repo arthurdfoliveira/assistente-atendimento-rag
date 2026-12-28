@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     queue_backend: Literal["arq", "inprocess"] = "arq"
 
+    # Assina a sessão do painel. `make env` gera um; quem souber este valor entra sem senha.
+    jwt_secret: SecretStr | None = None
+
     # Qual negócio este deploy atende
     tenant_slug: str = "default"
 
@@ -55,7 +58,7 @@ class Settings(BaseSettings):
             return DEFAULT_LLM_MODELS
         return value
 
-    @field_validator("telegram_bot_token", "telegram_webhook_secret", mode="before")
+    @field_validator("telegram_bot_token", "telegram_webhook_secret", "jwt_secret", mode="before")
     @classmethod
     def empty_as_none(cls, value: object) -> object:
         # `TELEGRAM_BOT_TOKEN=` vazio no .env viraria SecretStr(""), e o canal
