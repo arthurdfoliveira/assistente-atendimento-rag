@@ -43,10 +43,47 @@ jobs:
           fi
 
       - name: Lint (ruff + mypy)
-        run: make lint
+        run: make lint-api
 
       - name: Testes unitários
         run: make test-unit
+
+      - name: Contrato da API em dia
+        # Mudou uma rota e esqueceu de rodar `make tipos`? Falha aqui.
+        working-directory: apps/api
+        run: |
+          uv run python -m scripts.export_openapi ../web/openapi.json
+          git diff --exit-code ../web/openapi.json
+
+  web:
+    name: Painel (lint, testes e build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - run: npm ci
+
+      - name: Tipos gerados em dia
+        run: npm run types && git diff --exit-code src/api/schema.d.ts
+
+      - name: Lint (eslint + tsc)
+        run: npm run lint
+
+      - name: Testes
+        run: npm test
+
+      - name: Build
+        run: npm run build
 
   integration:
     name: API (testes de integração)
