@@ -1,10 +1,14 @@
-import { FileText, LogOut, MessagesSquare } from "lucide-react";
+import { CalendarDays, FileText, Headset, LogOut, MessagesSquare } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 
+import { useAttendance } from "../features/attendance/queries";
 import { useLogout, type CurrentUser } from "../features/auth/session";
+import { BotOffBanner, BotSwitch } from "../features/bot/BotSwitch";
 
 const LINKS = [
   { to: "/painel/conversas", label: "Conversas", icon: MessagesSquare },
+  { to: "/painel/atendimento", label: "Atendimento", icon: Headset },
+  { to: "/painel/agendamentos", label: "Agendamentos", icon: CalendarDays },
   { to: "/painel/documentos", label: "Documentos", icon: FileText },
 ];
 
@@ -30,12 +34,14 @@ export function Shell({ user }: { user: CurrentUser }) {
               }
             >
               <Icon className="size-4 shrink-0" aria-hidden />
-              <span className="max-sm:sr-only">{label}</span>
+              <span className="max-md:sr-only">{label}</span>
+              {to === "/painel/atendimento" && <WaitingCount />}
             </NavLink>
           ))}
         </nav>
 
-        <div className="md:mt-auto md:border-t md:border-stone-200 md:pt-3">
+        <div className="flex md:mt-auto md:block md:border-t md:border-stone-200 md:pt-3">
+          <BotSwitch />
           <p className="hidden truncate px-2.5 text-sm text-stone-600 md:block">{user.name}</p>
           <button
             type="button"
@@ -49,9 +55,24 @@ export function Shell({ user }: { user: CurrentUser }) {
         </div>
       </header>
 
-      <main className="min-h-0 flex-1">
-        <Outlet />
-      </main>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <BotOffBanner />
+        <main className="min-h-0 flex-1">
+          <Outlet />
+        </main>
+      </div>
     </div>
+  );
+}
+
+function WaitingCount() {
+  const queue = useAttendance();
+  const waiting = queue.data?.filter((item) => item.waiting_since).length ?? 0;
+  if (waiting === 0) return null;
+  return (
+    <span className="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-stone-950 md:ml-auto">
+      {waiting}
+      <span className="sr-only"> esperando</span>
+    </span>
   );
 }

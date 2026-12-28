@@ -3,7 +3,7 @@ import type { Status } from "./queries";
 
 const STATUS = {
   bot: { tone: "good", label: "Com o bot" },
-  human: { tone: "waiting", label: "Espera atendente" },
+  human: { tone: "waiting", label: "Com atendente" },
   closed: { tone: "neutral", label: "Encerrada" },
 } as const satisfies Record<Status, unknown>;
 

@@ -5,11 +5,13 @@ import { Link } from "react-router";
 import { errorMessage } from "../../api/client";
 import { ErrorNotice, Loading } from "../../components/ui";
 import { channelName, fullMoment } from "../../lib/format";
-import { useConversation, type MessageItem } from "./queries";
+import { Composer } from "./Composer";
+import { useConversation, useFinishAttendance, type MessageItem } from "./queries";
 import { StatusBadge } from "./StatusBadge";
 
 export function Thread({ id }: { id: string }) {
   const conversation = useConversation(id);
+  const finish = useFinishAttendance(id);
   const end = useRef<HTMLDivElement>(null);
   const count = conversation.data?.messages.length ?? 0;
 
@@ -47,7 +49,23 @@ export function Thread({ id }: { id: string }) {
           <p className="text-xs text-stone-500">{channelName(channel)}</p>
         </div>
         <StatusBadge status={status} />
+        {status === "human" && (
+          <button
+            type="button"
+            aria-label="Encerrar atendimento"
+            onClick={() => finish.mutate()}
+            disabled={finish.isPending}
+            className="shrink-0 rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium transition hover:bg-stone-50 disabled:opacity-60"
+          >
+            Encerrar
+          </button>
+        )}
       </header>
+      {finish.isError && (
+        <div className="p-3">
+          <ErrorNotice>{errorMessage(finish.error)}</ErrorNotice>
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <ol className="mx-auto max-w-2xl space-y-3">
@@ -57,6 +75,8 @@ export function Thread({ id }: { id: string }) {
         </ol>
         <div ref={end} />
       </div>
+
+      {status !== "closed" && <Composer id={id} status={status} />}
     </section>
   );
 }

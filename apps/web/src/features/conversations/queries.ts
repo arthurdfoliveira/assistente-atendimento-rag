@@ -1,6 +1,13 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { client, unwrap, type Schemas } from "../../api/client";
+import { ATTENDANCE_KEY } from "../attendance/queries";
 
 export type Status = Schemas["ConversationStatus"];
 export type ConversationItem = Schemas["ConversationItem"];
@@ -36,5 +43,42 @@ export function useConversation(id: string) {
         }),
       ),
     refetchInterval: REFRESH_MS,
+  });
+}
+
+/** A lista, a conversa e a fila mudam juntas: busca as três de novo. */
+function useRefreshConversations() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+      queryClient.invalidateQueries({ queryKey: ATTENDANCE_KEY }),
+    ]);
+}
+
+export function useSendMessage(id: string) {
+  const refresh = useRefreshConversations();
+  return useMutation({
+    mutationFn: (body: Schemas["HumanReply"]) =>
+      unwrap(
+        client.POST("/api/conversations/{conversation_id}/messages", {
+          params: { path: { conversation_id: id } },
+          body,
+        }),
+      ),
+    onSettled: refresh,
+  });
+}
+
+export function useFinishAttendance(id: string) {
+  const refresh = useRefreshConversations();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        client.POST("/api/conversations/{conversation_id}/finish", {
+          params: { path: { conversation_id: id } },
+        }),
+      ),
+    onSettled: refresh,
   });
 }

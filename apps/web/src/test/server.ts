@@ -36,6 +36,9 @@ export const CONVERSATION = {
 export const server = setupServer(
   http.get("*/api/auth/me", () => HttpResponse.json(USER)),
   http.get("*/api/documents", () => HttpResponse.json([])),
+  http.get("*/api/attendance", () => HttpResponse.json([])),
+  http.get("*/api/bookings", () => HttpResponse.json({ timezone: "UTC", items: [] })),
+  http.get("*/api/bot", () => HttpResponse.json({ enabled: true })),
   http.get("*/api/conversations", () => HttpResponse.json({ items: [], has_more: false })),
 );
 

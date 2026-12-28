@@ -3,8 +3,10 @@ import { Navigate, Route, Routes } from "react-router";
 import { errorMessage } from "./api/client";
 import { Shell } from "./components/Shell";
 import { ErrorNotice, Loading } from "./components/ui";
+import { AttendancePage } from "./features/attendance/AttendancePage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { useSession } from "./features/auth/session";
+import { BookingsPage } from "./features/bookings/BookingsPage";
 import { ConversationsPage } from "./features/conversations/ConversationsPage";
 import { DocumentsPage } from "./features/documents/DocumentsPage";
 
@@ -35,6 +37,8 @@ function Panel() {
     <Routes>
       <Route element={<Shell user={session.data} />}>
         <Route path="conversas/:id?" element={<ConversationsPage />} />
+        <Route path="atendimento" element={<AttendancePage />} />
+        <Route path="agendamentos" element={<BookingsPage />} />
         <Route path="documentos" element={<DocumentsPage />} />
         <Route path="*" element={<Navigate to="/painel/conversas" replace />} />
       </Route>

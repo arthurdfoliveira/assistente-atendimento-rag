@@ -10,7 +10,7 @@ import { Thread } from "./Thread";
 
 const FILTERS: { value: Status | null; label: string }[] = [
   { value: null, label: "Todas" },
-  { value: "human", label: "Esperando atendente" },
+  { value: "human", label: "Com atendente" },
 ];
 
 export function ConversationsPage() {
@@ -66,7 +66,7 @@ function ConversationList() {
         )}
         {list.isPending && <Loading />}
         {list.isSuccess && items.length === 0 && (
-          <Empty title={status ? "Ninguém esperando" : "Nenhuma conversa ainda"}>
+          <Empty title={status ? "Nenhuma com atendente" : "Nenhuma conversa ainda"}>
             {status ? undefined : "Assim que alguém escrever para o bot, a conversa aparece aqui."}
           </Empty>
         )}
