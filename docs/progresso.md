@@ -351,6 +351,16 @@ rodada completa** depois das correções: a cota do dia acabou.
 - **Checagem de saúde do worker** importava o app inteiro e estourava o tempo: agora só
   lê o sinal de vida no Redis.
 
+### Correções depois do teste no Telegram
+
+- **"Problema para responder" no meio de um agendamento:** os dois Gemini estavam em
+  descanso e o Groq ficou sem cota. Agora a fila acorda quem só estava lento antes de
+  desistir (`LastResort`).
+- **Virada do ano:** o modelo procurava vagas em janeiro do ano errado e não achava.
+  O código corrige o ano de datas passadas e períodos invertidos (`_fix_year`).
+- **O bot falava em "nossos trechos":** a palavra é interna, e as instruções agora proíbem.
+- Conferido com a IA real passo a passo, até a reserva. A avaliação completa não rodou.
+
 ### Pendências
 
 - [ ] **Próxima: sessão 10 (Dia 10),** painel: agendamentos, fila de atendimento,
