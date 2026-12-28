@@ -68,6 +68,7 @@ services:
     volumes:
       - ./apps/web/src:/app/src
       - ./apps/web/index.html:/app/index.html
+      - ./apps/web/vite.config.ts:/app/vite.config.ts
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173/"]
       interval: 10s

@@ -11,7 +11,7 @@ const LINKS = [
 export function Shell({ user }: { user: CurrentUser }) {
   const logout = useLogout();
   return (
-    <div className="flex h-dvh flex-col md:flex-row">
+    <div className="flex h-dvh flex-col overflow-hidden md:flex-row">
       <header className="flex shrink-0 items-center gap-1 border-b border-stone-200 bg-white px-3 py-2 md:w-60 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-4">
         <div className="mr-auto min-w-0 md:mr-0 md:mb-6 md:px-2">
           <p className="truncate font-semibold">{user.business}</p>

@@ -30,7 +30,8 @@ export function DocumentsPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-4xl space-y-4 p-4 md:p-8">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+        {/* relative: prende o campo escondido aqui, senão ele estica a página inteira */}
+        <header className="relative flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-lg font-semibold">Documentos</h1>
             <p className="text-sm text-stone-500">
@@ -67,7 +68,8 @@ export function DocumentsPage() {
                   <p className="truncate font-medium">{item.title}</p>
                   <p className="truncate text-sm text-stone-500">
                     {item.filename} · {fullMoment(item.created_at)}
-                    {item.status === "ready" && ` · ${item.chunks} trechos`}
+                    {item.status === "ready" &&
+                      ` · ${item.chunks} ${item.chunks === 1 ? "trecho" : "trechos"}`}
                   </p>
                   {item.error && <p className="mt-1 text-sm text-red-700">{item.error}</p>}
                 </div>
