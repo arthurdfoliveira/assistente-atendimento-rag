@@ -20,7 +20,7 @@ loja, a meta é trocar só os documentos e a configuração, sem mexer no códig
 | API | Python 3.12, FastAPI, Pydantic | |
 | Agente | PydanticAI com uma cadeia de modelos gratuitos (Gemini e Groq) | |
 | Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
-| Canais | Telegram, chat web e WhatsApp Cloud API (número de teste) | |
+| Canais | Telegram, chat web e WhatsApp (em ambiente de testes) | |
 | Web | Painel em React 19, TypeScript, Vite, Tailwind e TanStack Query | Landing page |
 | Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions | Evals sob demanda |
 
@@ -99,8 +99,8 @@ validado, e um erro é apontado antes de mudar o banco.
 
 ### Conectar o WhatsApp
 
-O passo a passo com o número de teste gratuito da Meta está em
-[docs/whatsapp.md](docs/whatsapp.md).
+O passo a passo está em [docs/whatsapp.md](docs/whatsapp.md). O ambiente de testes da
+360dialog funciona sem empresa verificada. Para uso real, a Meta exige uma.
 
 ## Comandos
 
@@ -120,6 +120,7 @@ O passo a passo com o número de teste gratuito da Meta está em
 | `make atendimentos` | Lista quem espera um atendente |
 | `make usuario EMAIL=...` | Cria um usuário do painel ou troca a senha |
 | `make tipos` | Gera os tipos do painel a partir da API |
+| `make whatsapp-sandbox URL=...` | Liga o WhatsApp de testes da 360dialog |
 | `make lint` | Checa formatação, erros e tipos |
 | `make fmt` | Formata o código |
 
@@ -138,7 +139,7 @@ O passo a passo com o número de teste gratuito da Meta está em
 - [x] Painel: login, conversas e documentos
 - [x] Painel: agendamentos, fila de atendimento e resposta manual
 - [x] Chat web
-- [ ] WhatsApp: adaptador pronto, falta testar com o número da Meta
+- [ ] WhatsApp: adaptadores prontos (Meta e ambiente de testes da 360dialog), falta o teste real
 - [ ] Evals com taxa de acerto publicada aqui
 - [ ] Deploy e landing page com demonstração
 

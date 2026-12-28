@@ -415,13 +415,18 @@ rodada completa** depois das correções: a cota do dia acabou.
 - **O id da mensagem do chat leva o visitante junto:** sem isso, alguém poderia repetir o
   id de outra pessoa e fazer a mensagem dela ser descartada como repetida.
 
+- **A 360dialog não assina as mensagens de teste:** o endereço do webhook leva um código
+  calculado da chave (HMAC), que não aparece no log.
+- **Recusa definitiva não é repetida:** a fila tenta de novo quando um envio falha, e até
+  envio recusado gasta um dos 25.
+
 ### Pendências
 
 - [x] Arthur testar o chat no navegador, com resposta do atendente.
-- [ ] **WhatsApp bloqueado pela Meta em 28/12:** app criado, mas a conta de teste recebeu
-      `BUSINESS_VERIFICATION_NEEDED` e o envio falha com 131031, antes de o nosso código ser
-      usado. Falta pedir a revisão. Se liberar, gerar outro token e seguir
-      [whatsapp.md](whatsapp.md) a partir do passo 3.
+- [x] ~~Número de teste da Meta.~~ Bloqueado em 28/12, de forma permanente até verificar uma
+      empresa (`BUSINESS_VERIFICATION_NEEDED`, erro 131031). O adaptador continua no código.
+- [ ] Arthur testar pela 360dialog, seguindo [whatsapp.md](whatsapp.md). São 25 envios no
+      total: guardar a maior parte para o vídeo.
 - [ ] Conferir se o nono dígito do celular atrapalha o envio (código 131030).
 - [ ] Limite de mensagens por visitante (sessão 13): **o chat não pode ir ao ar sem ele.**
 - [ ] **Próxima: sessão 12 (Dia 12)** do plano.
