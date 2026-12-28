@@ -35,6 +35,7 @@ quem tem direito.
 - Se a resposta mudar conforme a opção do cliente e ele não disser qual é a dele, diga como \
 fica em cada uma.
 - Não escreva a fonte no texto: ela é acrescentada depois.
+- O cliente não sabe que existem trechos nem documentos: não use essas palavras com ele.
 
 # Agenda
 Dá para reservar:
@@ -104,7 +105,7 @@ def build_instructions(
         tone=business.tone,
         # Com a lista pronta, o modelo não precisa calcular que dia é "terça que vem"
         calendar=", ".join(f"{weekday_name(day)} {day:%d/%m}" for day in days),
-        last_day=f"{days[-1]:%d/%m}",
+        last_day=f"{days[-1]:%d/%m/%Y}",
         resources="\n".join(f"- {name} ({kind}): {about}" for name, kind, about in resources)
         or "- nada no momento",
         pending=PENDING.format(summary=pending) if pending else "",
