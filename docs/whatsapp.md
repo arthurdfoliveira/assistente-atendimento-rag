@@ -1,4 +1,59 @@
-# Ligar o WhatsApp (número de teste)
+# Ligar o WhatsApp
+
+Há dois caminhos, e o código atende aos dois:
+
+| | Ambiente de testes da 360dialog | Número da Meta |
+|---|---|---|
+| Exige empresa verificada | Não | Pode exigir, e bloqueia o envio até lá |
+| Quem conversa com o bot | Só o celular que pediu a chave | Até 5 no teste; qualquer um com número próprio |
+| Limite | 25 envios no total | 1.000 respostas grátis por mês |
+| Para quê | Testar e gravar o vídeo | Um negócio real |
+
+# Ambiente de testes da 360dialog
+
+A [360dialog](https://docs.360dialog.com/docs/get-started/sandbox) é uma parceira da Meta.
+Não pede cartão. O seu WhatsApp continua pessoal: você conversa com o número deles como
+cliente, e eles recebem o seu número e as mensagens do teste.
+
+1. No celular, abra <https://wa.me/551146733492?text=START> e envie `START`, em maiúsculas.
+2. A resposta traz a chave (API key). Coloque no `.env`, sem aspas e sem espaços:
+
+   ```
+   WHATSAPP_SANDBOX_KEY=
+   ```
+
+3. Pare o `make dev` com Ctrl+C e rode de novo.
+4. Em outro terminal, abra o túnel e copie a URL:
+
+   ```bash
+   cloudflared tunnel --url http://localhost:8000
+   ```
+
+5. Em um terceiro terminal, na pasta do projeto, registre o endereço:
+
+   ```bash
+   make whatsapp-sandbox URL=https://SUA-URL.trycloudflare.com
+   ```
+
+6. Espere uns minutos se o túnel for novo e mande uma pergunta para o mesmo número.
+
+**Cada resposta do bot gasta um dos 25 envios, que não se renovam.** Confira o texto das
+respostas antes, no chat do navegador. A URL do túnel muda quando ele reinicia, e aí o
+passo 5 precisa ser refeito.
+
+Se a chave vazar, mande `NEW KEY` para o mesmo número, troque no `.env` e refaça os passos
+3 e 5.
+
+| Sintoma no log do worker | Causa |
+|---|---|
+| `chave inválida` | `WHATSAPP_SANDBOX_KEY` errada ou trocada |
+| `este não é o celular que pediu a chave` | O número recebido difere do cadastrado: pode ser o nono dígito |
+| `acabaram os 25 envios de teste` | Fim do limite |
+
+Depois de uma dessas recusas, o canal para de enviar até o `make dev` ser reiniciado, para
+não gastar o limite à toa.
+
+# Número da Meta
 
 O número de teste da Meta é gratuito e só envia para até 5 celulares cadastrados por você.
 Os nomes das telas são os da documentação da Meta em dezembro de 2026 e podem mudar.
