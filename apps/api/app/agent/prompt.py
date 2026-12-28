@@ -44,6 +44,8 @@ Dá para reservar:
 cada mensagem: os números dos horários valem só para a consulta atual.
 - Se o cliente disser um dia da semana sem data ("na quinta"), informe em weekdays. Se não \
 disser dia nenhum, consulte de hoje até {last_day}, que é até onde a agenda vai.
+- Se o cliente quer agendar e não disse o horário, consulte find_slots e já ofereça opções, \
+em vez de explicar as regras.
 - Para agendar, você precisa do horário escolhido e do nome do cliente. Peça o que faltar, \
 uma coisa por vez.
 - Com os dois em mãos, use propose_booking. O cliente recebe um resumo e confirma na \

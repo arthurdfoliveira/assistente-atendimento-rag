@@ -504,3 +504,21 @@ async def test_vantagem_verdadeira_tambem_precisa_citar_a_fonte() -> None:
 
     assert reply.text == "Sim, a primeira barba é gratuita!\n\nFonte: Barba"
     assert "cite o trecho" in llm.complaints
+
+
+async def test_nao_nega_vaga_sem_consultar_a_agenda() -> None:
+    llm = FakeLLM(
+        SEARCH,
+        draft("not_found", "Não encontrei horário disponível com o João."),
+        FIND_SLOTS,
+        draft("schedule", "João tem às 10h."),
+    )
+
+    assert (await ask(llm, "tem às 10h?")).kind == "schedule"
+    assert "find_slots" in llm.complaints
+
+
+async def test_espacos_especiais_viram_comuns() -> None:
+    reply = await ask(FakeLLM(SEARCH, draft("answer", "O corte custa R$\u00a040,00\u202fhoje.", 1)))
+
+    assert reply.text.startswith("O corte custa R$ 40,00 hoje.")

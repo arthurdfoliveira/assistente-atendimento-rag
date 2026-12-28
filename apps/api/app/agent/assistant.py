@@ -110,6 +110,12 @@ FALSE_HANDOFF = re.compile(
     r"(chamar|chamando|acionar|acionando|transferir|transferindo|encaminhar|encaminhando))\b",
     re.IGNORECASE,
 )
+# "Não há horário disponível": só a agenda sabe
+AVAILABILITY = re.compile(
+    r"\b(hor[áa]rios?|vagas?)\s+(livres?|dispon[íi]ve(l|is)|abert[oa]s?)\b", re.IGNORECASE
+)
+# Alguns modelos usam espaços e hífens especiais, que atrapalham busca e comparação
+PLAIN_CHARS = str.maketrans({"\u00a0": " ", "\u202f": " ", "\u2009": " ", "\u2011": "-"})
 SOURCE_LINE = re.compile(r"^\W*fontes?\W*:.*$", re.IGNORECASE | re.MULTILINE)
 
 
@@ -336,6 +342,11 @@ def check_grounding(ctx: RunContext[Deps], draft: Output) -> Output:
     deps = ctx.deps
     if draft.kind == "schedule" and not deps.agenda_texts:
         raise _redo("sem agenda", "Use find_slots ou my_bookings antes de falar da agenda.")
+    if not deps.agenda_texts and AVAILABILITY.search(draft.text):
+        raise _redo(
+            "vaga sem consulta",
+            "Você falou de horário livre ou vaga sem consultar a agenda. Use find_slots.",
+        )
     if draft.kind in ("answer", "not_found") and not (deps.searches or deps.agenda_texts):
         raise _redo("sem busca", "Use search_documents antes de responder.")
     if deps.bookings is None and FALSE_CLAIM.search(draft.text):
@@ -510,7 +521,7 @@ class Assistant:
             return Reply(text, "action", model=model, handoff=draft.reason)
 
         sources = tuple(dict.fromkeys(deps.found[number - 1] for number in draft.sources))
-        text = SOURCE_LINE.sub("", draft.text).replace("**", "").strip()
+        text = SOURCE_LINE.sub("", draft.text.translate(PLAIN_CHARS)).replace("**", "").strip()
         if draft.kind == "answer":
             titles = dict.fromkeys(hit.title for hit in sources)
             text += f"\n\nFonte: {', '.join(titles)}"
