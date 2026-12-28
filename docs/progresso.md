@@ -384,6 +384,9 @@ rodada completa** depois das correções: a cota do dia acabou.
 - **A fila conta a espera desde a primeira mensagem sem resposta:** quem escreve três
   vezes não vai para o fim.
 - **Uma resposta antiga não conta para um pedido novo** da mesma conversa.
+- **O `--watch` do arq não recarrega código:** recomeça no mesmo processo, com os módulos
+  antigos em memória. O worker rodou código velho o dia todo, e as correções da sessão 9
+  só passaram a valer no Telegram depois disto. Agora o watchfiles reinicia o processo.
 - **Atendimento sem migration:** "respondida" e "esperando" são calculados das mensagens.
 
 ### Pendências
