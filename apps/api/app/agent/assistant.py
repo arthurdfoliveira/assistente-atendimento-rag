@@ -110,6 +110,11 @@ FALSE_HANDOFF = re.compile(
     r"(chamar|chamando|acionar|acionando|transferir|transferindo|encaminhar|encaminhando))\b",
     re.IGNORECASE,
 )
+# "Não temos piscina": o documento não falar de algo não quer dizer que não exista
+DENIAL = re.compile(
+    r"\bn[ãa]o\s+(temos|tem|h[áa]|oferecemos|possu[íi]mos|existe|trabalhamos|contamos)\b",
+    re.IGNORECASE,
+)
 # "Não há horário disponível": só a agenda sabe
 AVAILABILITY = re.compile(
     r"\b(hor[áa]rios?|vagas?)\s+(livres?|dispon[íi]ve(l|is)|abert[oa]s?)\b", re.IGNORECASE
@@ -356,6 +361,12 @@ def check_grounding(ctx: RunContext[Deps], draft: Output) -> Output:
             " confirm_pending, ou diga o que falta.",
         )
 
+    if draft.kind == "not_found" and DENIAL.search(draft.text):
+        raise _redo(
+            "negação sem fonte",
+            "Você não encontrou a informação, então não pode afirmar que não existe. Diga que"
+            " não encontrou e ofereça um atendente.",
+        )
     if FALSE_HANDOFF.search(draft.text):
         raise _redo(
             "atendente não chamado",

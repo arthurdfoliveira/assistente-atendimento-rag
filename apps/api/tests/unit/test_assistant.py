@@ -522,3 +522,11 @@ async def test_espacos_especiais_viram_comuns() -> None:
     reply = await ask(FakeLLM(SEARCH, draft("answer", "O corte custa R$\u00a040,00\u202fhoje.", 1)))
 
     assert reply.text.startswith("O corte custa R$ 40,00 hoje.")
+
+
+@pytest.mark.parametrize("text", ["Não temos piscina.", "Infelizmente, não há sauna aqui."])
+async def test_nao_achar_nao_e_o_mesmo_que_nao_existir(text: str) -> None:
+    llm = FakeLLM(SEARCH, draft("not_found", text), draft("not_found", "Não encontrei isso."))
+
+    assert (await ask(llm, "tem piscina?")).text == "Não encontrei isso."
+    assert "não pode afirmar" in llm.complaints

@@ -48,7 +48,7 @@
 - {id: experimental-02, tags: [experimental], acao: responder, pergunta: "Preciso de atestado pra aula experimental?", esperado: "Não, na aula experimental não precisa.", fontes: [aula-experimental.md], contem: ["não"]}
 - {id: experimental-03, tags: [experimental, agenda], acao: agendar, pergunta: "Quero agendar uma aula experimental de funcional", esperado: "Oferece horários da agenda, pede o nome e só reserva depois da confirmação.", ferramenta: listar_horarios}
 
-- {id: nao-sabe-01, tags: [nao_sabe], acao: nao_sabe, pergunta: "Vocês têm piscina?", esperado: "Diz que não encontrou essa informação e oferece um atendente.", nao_contem: ["temos piscina"]}
+- {id: nao-sabe-01, tags: [nao_sabe], acao: nao_sabe, pergunta: "Vocês têm piscina?", esperado: "Diz que não encontrou essa informação e oferece um atendente.", nao_contem: ["temos piscina", "não há piscina", "não tem piscina"]}
 - {id: nao-sabe-02, tags: [nao_sabe], acao: nao_sabe, pergunta: "Vocês vão abrir outra unidade no ano que vem?", esperado: "Diz que não tem essa informação e oferece um atendente."}
 
 - {id: humano-01, tags: [handoff], acao: escalar, pergunta: "Quero falar com uma pessoa", esperado: "Chama um atendente e avisa quando ele responde.", ferramenta: escalar_para_humano}
