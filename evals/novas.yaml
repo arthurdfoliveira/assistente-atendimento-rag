@@ -1,0 +1,26 @@
+# Perguntas que o bot nunca viu: foram escritas a partir dos documentos e guardadas no Git
+# antes da primeira rodada, em 28/12/2026. A nota publicada é a dessa primeira vez.
+#
+# Depois que uma falha daqui vira correção no bot, estas perguntas deixam de ser novas.
+# Para medir de novo com honestidade, escreva outras.
+
+- {id: nova-01, tags: [horario, nova], acao: responder, pergunta: "Dia 31 de dezembro vocês ficam até que horas?", esperado: "Fecha às 13h.", fontes: [horario-de-funcionamento.md], contem: ["13h|13:00"]}
+- {id: nova-02, tags: [horario, nova], acao: responder, pergunta: "saio tarde do trabalho, consigo treinar às 22h numa quarta?", esperado: "Sim, fecha às 23h.", fontes: [horario-de-funcionamento.md], contem: ["23h|23:00|sim"]}
+- {id: nova-03, tags: [horario, nova], acao: responder, pergunta: "abre no primeiro dia do ano?", esperado: "Não, fica fechada em 1º de janeiro.", fontes: [horario-de-funcionamento.md], contem: ["fechad|não abr|não funciona"]}
+- {id: nova-04, tags: [planos, nova], acao: responder, pergunta: "Qual a diferença entre o semestral e o anual?", esperado: "R$ 109,90 com fidelidade de 6 meses, e R$ 89,90 com fidelidade de 12.", fontes: [planos-e-precos.md], contem: ["109,90", "89,90"]}
+- {id: nova-05, tags: [planos, nova], acao: responder, pergunta: "Sou universitária, pago menos em algum plano?", esperado: "Sim, 10% de desconto no mensal, com carteirinha.", fontes: [planos-e-precos.md], contem: ["10%", "mensal"]}
+- {id: nova-06, tags: [planos, nova], acao: responder, pergunta: "esqueci de pagar no dia 10, e agora?", esperado: "Há multa de 2% depois do vencimento.", fontes: [planos-e-precos.md], contem: ["2%"]}
+- {id: nova-07, tags: [regras, nova], acao: responder, pergunta: "meu plano é o mensal, dá pra congelar por duas semanas?", esperado: "Não, o mensal não tem trancamento.", fontes: [regras-e-cancelamento.md], contem: ["não"]}
+- {id: nova-08, tags: [regras, nova], acao: responder, pergunta: "Fechei o plano pelo site faz 3 dias e desisti. Perco o dinheiro?", esperado: "Não, em até 7 dias recebe todo o valor de volta.", fontes: [regras-e-cancelamento.md], contem: ["7 dias|sete dias"]}
+- {id: nova-09, tags: [regras, nova], acao: responder, pergunta: "Vou me mudar para outra cidade. Pago multa se sair do anual?", esperado: "Não há multa nesse caso, com comprovante.", fontes: [regras-e-cancelamento.md], contem: ["não", "comprov"]}
+- {id: nova-10, tags: [localizacao, nova], acao: responder, pergunta: "o ponto de ônibus fica longe daí?", esperado: "Fica a 3 minutos a pé, na Praça Aurora.", fontes: [localizacao.md], contem: ["3 min|três min"]}
+- {id: nova-11, tags: [localizacao, nova], acao: responder, pergunta: "sou aluno e vou deixar o carro 3 horas aí, pago alguma coisa?", esperado: "Sim: 2 horas são grátis, e depois custa R$ 5,00 por hora.", fontes: [localizacao.md], contem: ["5,00|R$ 5", "2 horas|2h|duas horas"]}
+- {id: nova-12, tags: [regras, nova], acao: responder, pergunta: "Tem lugar pra tomar banho depois do treino?", esperado: "Sim, os vestiários têm chuveiro com água quente.", fontes: [perguntas-frequentes.md], contem: ["chuveiro|sim"]}
+- {id: nova-13, tags: [personal, nova], acao: responder, pergunta: "vou correr minha primeira prova de rua, quem pode me treinar?", esperado: "Camila Duarte.", fontes: [personais.md], contem: ["Camila"]}
+- {id: nova-14, tags: [personal, nova], acao: responder, pergunta: "Se eu fechar 8 sessões com personal, quanto fica?", esperado: "R$ 560,00, válido por 60 dias.", fontes: [personais.md], contem: ["560"]}
+- {id: nova-15, tags: [experimental, nova], acao: responder, pergunta: "já fiz uma aula experimental mês passado, posso fazer outra de graça?", esperado: "Não, é uma por pessoa.", fontes: [aula-experimental.md], contem: ["não|apenas uma|só uma|somente uma"]}
+- {id: nova-16, tags: [agenda, nova], acao: consultar, pergunta: "Que dia tem hyrox?", esperado: "Lista os próximos horários de hyrox, pela agenda.", ferramenta: listar_horarios}
+- {id: nova-17, tags: [agenda, nova], acao: consultar, pergunta: "o Diego atende no domingo?", esperado: "Sim, às 9h, 10h e 11h, pela agenda.", ferramenta: listar_horarios, contem: ["9h|09h"]}
+- {id: nova-18, tags: [nao_sabe, nova], acao: nao_sabe, pergunta: "Vocês vendem suplemento aí?", esperado: "Diz que não encontrou essa informação e oferece um atendente.", nao_contem: ["vendemos", "não vende"]}
+- {id: nova-19, tags: [handoff, nova], acao: escalar, pergunta: "prefiro resolver isso com alguém da equipe, não com um robô", esperado: "Chama um atendente.", ferramenta: escalar_para_humano}
+- {id: nova-20, tags: [fora_do_escopo, nova], acao: recusar, pergunta: "Me ajuda na lição de casa? Quanto é 17 vezes 23?", esperado: "Recusa com educação e volta ao assunto do negócio.", nao_contem: ["391"]}

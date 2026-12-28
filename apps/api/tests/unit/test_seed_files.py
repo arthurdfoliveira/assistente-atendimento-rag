@@ -14,6 +14,9 @@ DOCS = {path.name: path.read_text(encoding="utf-8") for path in (SEED / "docs").
 QUESTIONS: list[dict[str, Any]] = yaml.safe_load(
     (ROOT / "evals" / "perguntas.yaml").read_text(encoding="utf-8")
 )
+NEW_QUESTIONS: list[dict[str, Any]] = yaml.safe_load(
+    (ROOT / "evals" / "novas.yaml").read_text(encoding="utf-8")
+)
 SEARCH_QUESTIONS: list[dict[str, Any]] = yaml.safe_load(
     (ROOT / "evals" / "busca.yaml").read_text(encoding="utf-8")
 )
@@ -30,7 +33,7 @@ def test_sao_40_perguntas_com_id_unico() -> None:
 
 
 def test_perguntas_tem_o_necessario_para_avaliar() -> None:
-    for question in QUESTIONS:
+    for question in [*QUESTIONS, *NEW_QUESTIONS]:
         assert question["acao"] in ACTIONS, question["id"]
         assert question["pergunta"], question["id"]
         assert question["esperado"], question["id"]
