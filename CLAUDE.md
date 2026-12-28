@@ -19,7 +19,7 @@
 - make usuario EMAIL=... → usuário do painel (http://localhost:5173/painel)
 - make tipos  → gera os tipos do front; rode ao mudar rota ou schema da API
 - make lint   → ruff + mypy (api), eslint + tsc (web)
-- make evals  → roda evals/ contra o agente (sob demanda, nunca no push)
+- make evals  → roda evals/ contra o agente (sob demanda, nunca no push); SALVAR=1 guarda a nota
 
 ## Arquitetura
 - Camadas: routers → services → repositories. Router não faz SQL.

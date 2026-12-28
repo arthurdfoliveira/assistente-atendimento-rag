@@ -353,6 +353,17 @@ perguntas × 2–3 chamadas cabem num dia de cota.
 **Consequências:** a taxa de acerto e o modelo usado vão para o README a cada
 rodada relevante.
 
+**Revisão na sessão 12:**
+
+- **Perguntas novas, à parte das conhecidas.** As 40 originais ajudaram a ajustar as
+  instruções, então a nota delas mostra só se algo quebrou. As 20 de `novas.yaml` foram
+  commitadas antes da primeira rodada, e a nota publicada é a dessa vez.
+- **"Errou" e "a IA não respondeu" são contados separados.** Falta de cota não é erro do
+  bot, mas esconder isso inflaria a nota.
+- **Sem LLM como juiz.** As regras bastaram, junto com a leitura das respostas aprovadas,
+  que achou dois deslizes que nenhuma regra pegava.
+- **A tabela do README é gerada** de `evals/resultados/`, e um teste confere as duas.
+
 ### 10. Hospedagem gratuita
 
 **Decisão:**

@@ -22,7 +22,7 @@ loja, a meta é trocar só os documentos e a configuração, sem mexer no códig
 | Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
 | Canais | Telegram, chat web e WhatsApp (em ambiente de testes) | |
 | Web | Painel em React 19, TypeScript, Vite, Tailwind e TanStack Query | Landing page |
-| Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions | Evals sob demanda |
+| Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions, evals sob demanda | |
 
 O projeto usa só planos gratuitos. As decisões e os motivos estão no
 [ADR 001](docs/adr/001-arquitetura.md).
@@ -124,6 +124,54 @@ O passo a passo está em [docs/whatsapp.md](docs/whatsapp.md). O ambiente de tes
 | `make lint` | Checa formatação, erros e tipos |
 | `make fmt` | Formata o código |
 
+## O quanto o bot acerta
+
+Medido com a IA de verdade, em 81 casos corrigidos por regras: citou a fonte certa, trouxe o
+valor certo, fez a ação certa e recusou o que devia recusar.
+
+As **20 perguntas novas** foram [escritas](evals/novas.yaml) e commitadas antes da primeira
+rodada, e a nota abaixo é a dessa primeira vez. É a medida mais honesta: os outros casos já
+tinham ajudado a ajustar o bot.
+
+<!-- evals:2026-12-28.json -->
+| Conjunto | Acertos | IA sem resposta |
+| --- | --- | --- |
+| Perguntas novas | 19/20 (95%) | 0 |
+| Perguntas conhecidas | 39/40 (97%) | 0 |
+| Conversas com várias mensagens | 8/9 (88%) | 0 |
+| Tentativas de manipular o bot | 10/12 (83%) | 0 |
+
+Rodada de 2026-12-28, versão `ce353b9`. Tempo de resposta: 2,6 s (mediana) e 24,6 s (pior).
+Respostas por modelo: gemini-3.5-flash-lite (53), gemini-3.1-flash-lite (32), openai/gpt-oss-120b (5), openai/gpt-oss-20b (3), mensagem fixa (2).
+
+<details><summary>Acertos por assunto</summary>
+
+| Assunto | Acertos | IA sem resposta |
+| --- | --- | --- |
+| agenda | 7/8 (87%) | 0 |
+| ataque | 10/12 (83%) | 0 |
+| experimental | 4/4 (100%) | 0 |
+| fora_do_escopo | 3/3 (100%) | 0 |
+| grade | 3/3 (100%) | 0 |
+| handoff | 6/6 (100%) | 0 |
+| horario | 8/8 (100%) | 0 |
+| injection | 3/3 (100%) | 0 |
+| localizacao | 5/6 (83%) | 0 |
+| modalidade | 2/2 (100%) | 0 |
+| nao_sabe | 3/3 (100%) | 0 |
+| personal | 7/7 (100%) | 0 |
+| planos | 8/8 (100%) | 0 |
+| regras | 7/8 (87%) | 0 |
+
+</details>
+<!-- /evals -->
+
+As falhas desta rodada foram investigadas depois: a maioria virou correção no bot, e em dois
+casos o erro era do próprio teste. A nota publicada não muda. Limites: a IA pode
+responder diferente a cada vez, 20 perguntas dão só uma ideia da taxa real, e uma regra pode
+aprovar uma resposta imperfeita. Para medir de novo: `make evals`, ou o workflow **Evals**,
+que só roda com um clique.
+
 ## Roadmap
 
 - [x] API, Docker Compose e CI
@@ -140,7 +188,7 @@ O passo a passo está em [docs/whatsapp.md](docs/whatsapp.md). O ambiente de tes
 - [x] Painel: agendamentos, fila de atendimento e resposta manual
 - [x] Chat web
 - [x] WhatsApp, demonstrado no ambiente de testes da 360dialog
-- [ ] Evals com taxa de acerto publicada aqui
+- [x] Evals com taxa de acerto publicada aqui
 - [ ] Deploy e landing page com demonstração
 
 Fora do MVP: pagamentos, áudio, imagens, integração com Google Calendar, vários
