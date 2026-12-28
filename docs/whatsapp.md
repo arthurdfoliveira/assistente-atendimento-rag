@@ -89,4 +89,5 @@ Os erros de envio aparecem no log do worker, com o código da Meta.
 | `POST /webhooks/whatsapp` com 401 | `WHATSAPP_APP_SECRET` errado |
 | `código 190` | Token vencido: gere outro |
 | `código 131030` | O celular não está na lista de teste. No Brasil, confira também o nono dígito |
+| `código 131031` | A Meta bloqueou a conta de teste. Peça a revisão em <https://business.facebook.com/business-support-home>; não crie outra conta nem use o seu número pessoal |
 | Nada chega na API | Faltou assinar o campo **messages** |

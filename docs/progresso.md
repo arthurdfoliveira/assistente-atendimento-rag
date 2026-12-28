@@ -418,7 +418,10 @@ rodada completa** depois das correções: a cota do dia acabou.
 ### Pendências
 
 - [x] Arthur testar o chat no navegador, com resposta do atendente.
-- [ ] Arthur criar o app na Meta e testar, seguindo [whatsapp.md](whatsapp.md).
+- [ ] **WhatsApp bloqueado pela Meta em 28/12:** app criado, mas a conta de teste recebeu
+      `BUSINESS_VERIFICATION_NEEDED` e o envio falha com 131031, antes de o nosso código ser
+      usado. Falta pedir a revisão. Se liberar, gerar outro token e seguir
+      [whatsapp.md](whatsapp.md) a partir do passo 3.
 - [ ] Conferir se o nono dígito do celular atrapalha o envio (código 131030).
 - [ ] Limite de mensagens por visitante (sessão 13): **o chat não pode ir ao ar sem ele.**
 - [ ] **Próxima: sessão 12 (Dia 12)** do plano.
