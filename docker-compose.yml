@@ -1,5 +1,4 @@
 # Ambiente local. `make dev` sobe tudo.
-# O web entra na sessão 9.
 
 services:
   api:
@@ -55,6 +54,27 @@ services:
       migrate:
         condition: service_completed_successfully
       redis:
+        condition: service_healthy
+
+  # O painel, em http://localhost:5173. O Vite repassa /api para o serviço api.
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile.dev
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./apps/web/src:/app/src
+      - ./apps/web/index.html:/app/index.html
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173/"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      api:
         condition: service_healthy
 
   # Aplica as migrations e encerra. Fica fora da inicialização da API porque, com

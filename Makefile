@@ -5,12 +5,14 @@
 
 API_DIR := apps/api
 UV := cd $(API_DIR) && uv run
+WEB_DIR := apps/web
+NPM := cd $(WEB_DIR) && npm run --silent
 NICHO ?= academia
 # Sem o anúncio que o PydanticAI imprime na primeira execução
 export PYDANTIC_AI_NO_BANNER := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help env db dev down logs test test-unit test-integration lint fmt seed busca eval-busca conversa evals agendamentos atendimentos usuario migrate migration telegram-webhook
+.PHONY: help env db dev down logs test test-unit test-integration test-web lint lint-api lint-web fmt tipos seed busca eval-busca conversa evals agendamentos atendimentos usuario migrate migration telegram-webhook
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -23,7 +25,7 @@ db: env ## Sobe só o banco e espera ele ficar pronto
 	@docker compose up -d --wait postgres >/dev/null 2>&1 || \
 		(echo "O banco não subiu. Abra o Docker Desktop, espere 'Engine running' e tente de novo." && exit 1)
 
-dev: env ## Sobe api, worker, postgres e redis (Docker Compose)
+dev: env ## Sobe tudo: api, worker, painel, postgres e redis (Docker Compose)
 	docker compose up --build
 
 down: ## Derruba a stack (os dados do banco ficam no volume)
@@ -32,7 +34,7 @@ down: ## Derruba a stack (os dados do banco ficam no volume)
 logs: ## Acompanha os logs da stack
 	docker compose logs -f
 
-test: ## Roda todos os testes (precisa do Docker aberto)
+test: test-web ## Roda todos os testes (precisa do Docker aberto)
 	$(UV) pytest
 
 test-unit: ## Roda só os testes unitários (sem Docker)
@@ -41,7 +43,24 @@ test-unit: ## Roda só os testes unitários (sem Docker)
 test-integration: ## Roda só os testes com Postgres real (testcontainers)
 	$(UV) pytest tests/integration
 
-lint: ## Checa estilo, erros e tipos (ruff + mypy)
+test-web: $(WEB_DIR)/node_modules ## Roda os testes das telas (sem Docker)
+	$(NPM) test
+
+lint: lint-api lint-web ## Checa estilo, erros e tipos da API e do painel
+
+lint-web: $(WEB_DIR)/node_modules ## eslint + tsc
+	$(NPM) lint
+
+# Instala só quando o package-lock.json muda
+$(WEB_DIR)/node_modules: $(WEB_DIR)/package-lock.json
+	cd $(WEB_DIR) && npm ci
+	@touch $@
+
+tipos: $(WEB_DIR)/node_modules ## Gera os tipos do painel a partir da API
+	$(UV) python -m scripts.export_openapi ../web/openapi.json
+	$(NPM) types
+
+lint-api: ## ruff + mypy
 	$(UV) ruff format --check .
 	$(UV) ruff check .
 	$(UV) mypy app tests scripts migrations
@@ -49,6 +68,7 @@ lint: ## Checa estilo, erros e tipos (ruff + mypy)
 fmt: ## Formata e corrige o que der automaticamente
 	$(UV) ruff format .
 	$(UV) ruff check --fix .
+	$(NPM) format
 
 migrate: db ## Aplica as migrations no banco local
 	cd $(API_DIR) && uv run --env-file ../../.env alembic upgrade head
