@@ -391,10 +391,36 @@ rodada completa** depois das correções: a cota do dia acabou.
 
 ### Pendências
 
-- [ ] **Próxima: sessão 11 (Dia 11),** adaptador do WhatsApp (número de teste) e canal
-      de chat web.
-- [ ] Arthur testar no Telegram: pedir atendente, responder pelo painel e encerrar.
+- [x] Arthur testar no Telegram: resposta pelo painel e aviso de bot desligado.
 - [ ] Rodar `make evals` completo: não roda desde as correções de 28/12.
+
+---
+
+## Sessão 11 (Dia 11): 2026-12-28 (código concluído, falta o teste no WhatsApp)
+
+### Feito
+
+- **Chat em http://localhost:5173/chat,** sem login e sem túnel, com aviso de demonstração.
+  A resposta do atendente pelo painel também aparece nele.
+- **Adaptador do WhatsApp:** assinatura HMAC, cadastro do webhook, várias mensagens por
+  envio e clientes que escondem o telefone.
+- **Conferido no navegador** com a IA real: pergunta, continuação, recarregar a página e
+  largura de celular. O WhatsApp só foi testado com exemplos no formato da Meta.
+
+### Decisões e aprendizados
+
+- **Custo:** desde 1º/10/2026 a Meta cobra respostas acima de 1.000 por mês. Sem cartão
+  cadastrado, ela para de entregar em vez de cobrar. Por isso: nunca cadastrar cartão.
+- **A assinatura usa o corpo cru:** remontar o JSON mudaria os bytes e o resultado.
+- **O id da mensagem do chat leva o visitante junto:** sem isso, alguém poderia repetir o
+  id de outra pessoa e fazer a mensagem dela ser descartada como repetida.
+
+### Pendências
+
+- [ ] Arthur criar o app na Meta e testar, seguindo [whatsapp.md](whatsapp.md).
+- [ ] Conferir se o nono dígito do celular atrapalha o envio (código 131030).
+- [ ] Limite de mensagens por visitante (sessão 13): **o chat não pode ir ao ar sem ele.**
+- [ ] **Próxima: sessão 12 (Dia 12)** do plano.
 
 ---
 
@@ -523,8 +549,7 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 11 do docs/plano.md:
-adaptador do WhatsApp e canal de chat web. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 12 do docs/plano.md. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

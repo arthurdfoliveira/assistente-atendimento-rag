@@ -9,7 +9,7 @@ O caso de demonstração é a **Academia Pulso**, uma academia fictícia. A
 arquitetura não depende do nicho: para atender uma barbearia, uma clínica ou uma
 loja, a meta é trocar só os documentos e a configuração, sem mexer no código.
 
-> **Em desenvolvimento.** Hoje o bot responde no Telegram com base nos documentos,
+> **Em desenvolvimento.** Hoje o bot responde no Telegram e em um chat web com base nos documentos,
 > cita a fonte, admite quando não sabe, agenda horários e passa a conversa para uma pessoa. O que
 > falta está no [roadmap](#roadmap).
 
@@ -20,7 +20,7 @@ loja, a meta é trocar só os documentos e a configuração, sem mexer no códig
 | API | Python 3.12, FastAPI, Pydantic | |
 | Agente | PydanticAI com uma cadeia de modelos gratuitos (Gemini e Groq) | |
 | Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
-| Canais | Telegram | Chat web e WhatsApp (número de teste) |
+| Canais | Telegram, chat web e WhatsApp Cloud API (número de teste) | |
 | Web | Painel em React 19, TypeScript, Vite, Tailwind e TanStack Query | Landing page |
 | Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions | Evals sob demanda |
 
@@ -59,6 +59,8 @@ quando o Gemini estiver sobrecarregado. Aí já dá para conversar:
 make conversa
 ```
 
+Ou pelo navegador, em <http://localhost:5173/chat>.
+
 ### Como o bot evita inventar
 
 O modelo não acessa a internet. A única fonte dele é a busca nos documentos do
@@ -95,6 +97,11 @@ validado, e um erro é apontado antes de mudar o banco.
 4. Registre o webhook com a URL que o túnel mostrar:
    `make telegram-webhook URL=https://xxxx.trycloudflare.com`.
 
+### Conectar o WhatsApp
+
+O passo a passo com o número de teste gratuito da Meta está em
+[docs/whatsapp.md](docs/whatsapp.md).
+
 ## Comandos
 
 | Comando | O que faz |
@@ -129,8 +136,9 @@ validado, e um erro é apontado antes de mudar o banco.
 - [x] Repasse para humano, com horário de atendimento
 - [x] Defesas contra manipulação do bot, com evals de ataque
 - [x] Painel: login, conversas e documentos
-- [ ] Painel: agendamentos, fila de atendimento e resposta manual
-- [ ] Chat web e WhatsApp
+- [x] Painel: agendamentos, fila de atendimento e resposta manual
+- [x] Chat web
+- [ ] WhatsApp: adaptador pronto, falta testar com o número da Meta
 - [ ] Evals com taxa de acerto publicada aqui
 - [ ] Deploy e landing page com demonstração
 

@@ -23,7 +23,8 @@
 
 ## Arquitetura
 - Camadas: routers → services → repositories. Router não faz SQL.
-- Canais implementam channels/base.py. O agente não importa nada de channels/.
+- Canais implementam channels/base.py. O chat do site (/chat) é público: a conversa é a do
+  cookie do visitante, nunca de um id recebido. O agente não importa nada de channels/.
 - Webhook só valida e enfileira; o worker processa e responde.
 - O agente só acessa dados via tools, e app/agent/grounding.py confere fontes e números.
   Não afrouxe essa conferência para uma resposta passar.

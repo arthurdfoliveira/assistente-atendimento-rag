@@ -139,6 +139,17 @@ melhor mas exige pub/sub entre worker e API.
 **Consequências:** um pequeno atraso e alguns requests a mais. SSE fica no
 roadmap.
 
+**Revisão na sessão 11:**
+
+- **Rotas `POST /api/chat/messages` e `GET /api/chat`, sem id de conversa.** Quem é o
+  visitante vem de um código aleatório em cookie HttpOnly, e o banco guarda só o hash.
+  Com o id na URL, bastaria conhecê-lo para ler a conversa de outra pessoa.
+- **A consulta devolve a conversa inteira** (até 100 mensagens), e não só as novas: é mais
+  simples, e uma mensagem nunca se perde entre duas consultas.
+- **Uma pergunta por vez:** o envio espera a resposta, para duas não saírem fora de ordem.
+- **`Channel` só envia; `WebhookChannel` também confere a origem e lê o payload.** O chat
+  não tem webhook. O `parse` devolve uma lista, porque a Meta junta mensagens num envio.
+
 ### 4. Embeddings: fastembed com `paraphrase-multilingual-MiniLM-L12-v2`
 
 **Decisão:** modelo multilíngue de 384 dimensões, rodando local na CPU. A
