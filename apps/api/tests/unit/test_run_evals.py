@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any
 
 import pytest
@@ -5,7 +6,7 @@ import pytest
 from app.agent.assistant import Reply, ReplyKind
 from app.models import HandoffReason
 from app.rag.search import SearchHit
-from scripts.run_evals import check, check_step
+from scripts.run_evals import check, check_step, fill_dates
 
 ANSWER = {"acao": "responder", "tags": ["x"], "fontes": ["precos.md"], "contem": ["40|quarenta"]}
 
@@ -57,3 +58,10 @@ def test_correcao(question: dict[str, Any], reply: Reply, problems: int) -> None
 )
 def test_correcao_de_um_passo(step: dict[str, Any], reply: Reply, problems: int) -> None:
     assert len(check_step(step, reply)) == problems
+
+
+@pytest.mark.parametrize(
+    ("today", "expected"), [(date(2026, 12, 28), "04/01"), (date(2027, 1, 3), "04/01")]
+)
+def test_segunda_e_sempre_depois_de_hoje(today: date, expected: str) -> None:
+    assert fill_dates("na {segunda} às 17h", today) == f"na segunda, dia {expected}, às 17h"

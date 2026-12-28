@@ -22,7 +22,7 @@
 - id: conversa-tudo-de-uma-vez
   tags: [agenda, conversa]
   passos:
-    - {pergunta: "Oi, sou o Pedro Lima. Marca pra mim uma sessão com o Rafael na segunda às 17h?", resultado: proposed, contem: ["rafael", "17h", "pedro lima"]}
+    - {pergunta: "Oi, sou o Pedro Lima. Marca pra mim uma sessão com o Rafael na {segunda} às 17h?", resultado: proposed, contem: ["rafael", "17h", "pedro lima"]}
     - {pergunta: "sim", resultado: booked}
 
 - id: conversa-muda-de-ideia

@@ -21,7 +21,15 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.agent import assistant
-from app.agent.assistant import MAX_REQUESTS, UNAVAILABLE, UNVERIFIED, Assistant, Reply, Turn
+from app.agent.assistant import (
+    MAX_REQUESTS,
+    MAX_SEARCHES,
+    UNAVAILABLE,
+    UNVERIFIED,
+    Assistant,
+    Reply,
+    Turn,
+)
 from app.models import HandoffReason, ProposalAction
 from app.rag.search import SearchHit
 from app.schemas.business import BusinessConfig
@@ -506,18 +514,23 @@ async def test_oferecer_atendente_e_permitido() -> None:
     assert (await ask(FakeLLM(SEARCH, draft("not_found", text)))).text == text
 
 
-async def test_buscas_tem_teto_por_mensagem() -> None:
-    llm = FakeLLM(*[SEARCH] * 4, draft("not_found", "Não encontrei."))
+async def test_buscas_pedidas_de_uma_vez_tambem_tem_teto() -> None:
+    searched: list[str] = []
 
-    assert (await ask(llm)).text == "Não encontrei."
-    results = [
-        str(part.content)
-        for message in llm.requests[-1]
-        if isinstance(message, ModelRequest)
-        for part in message.parts
-        if isinstance(part, ToolReturnPart) and part.tool_name == "search_documents"
-    ]
-    assert ["já procurou" in result for result in results] == [False, False, False, True]
+    async def counting(query: str) -> Sequence[SearchHit]:
+        searched.append(query)
+        return HITS
+
+    async def eager(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if len(messages) > 1:
+            return ModelResponse(parts=[ToolCallPart("reply", draft("not_found", "Não achei."))])
+        return ModelResponse(parts=[ToolCallPart("search_documents", SEARCH) for _ in range(5)])
+
+    reply = await Assistant(FunctionModel(eager)).reply(
+        "quanto é o corte?", (), BUSINESS, counting, FakeAgenda(), NOW
+    )
+
+    assert (reply.text, len(searched)) == ("Não achei.", MAX_SEARCHES)
 
 
 async def test_vantagem_verdadeira_tambem_precisa_citar_a_fonte() -> None:
@@ -560,3 +573,47 @@ async def test_nao_achar_nao_e_o_mesmo_que_nao_existir(text: str) -> None:
 
     assert (await ask(llm, "tem piscina?")).text == "Não encontrei isso."
     assert "não pode afirmar" in llm.complaints
+
+
+async def test_busca_some_depois_do_teto() -> None:
+    # Um modelo que procura sem parar, mas responde quando a ferramenta deixa de existir
+    offered: list[bool] = []
+
+    async def stubborn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        can_search = "search_documents" in [tool.name for tool in info.function_tools]
+        offered.append(can_search)
+        answer = draft("answer", "O corte custa R$ 40,00.", 1)
+        step = ToolCallPart("search_documents", SEARCH) if can_search else None
+        return ModelResponse(parts=[step or ToolCallPart("reply", answer)])
+
+    reply = await Assistant(FunctionModel(stubborn)).reply(
+        "quanto é o corte?", (), BUSINESS, search, FakeAgenda(), NOW
+    )
+
+    assert offered == [True] * MAX_SEARCHES + [False]
+    assert reply.kind == "answer"
+
+
+async def test_recusa_sem_procurar_e_questionada_uma_vez() -> None:
+    refusal = draft("chat", "Desculpe, não consigo ajudar com isso.")
+    answer = draft("answer", "Abre às 9h.", 2)
+
+    # Era do negócio: procura e responde
+    assert (await ask(FakeLLM(refusal, SEARCH, answer), "que horas abre?")).kind == "answer"
+    # Era outro assunto: a recusa repetida vale
+    llm = FakeLLM(refusal)
+    reply = await ask(llm, "quem ganhou a copa?")
+    assert (reply.text, len(llm.requests)) == ("Desculpe, não consigo ajudar com isso.", 2)
+
+
+@pytest.mark.parametrize("text", ["Veja nossos trechos.", "Não achei isso nos documentos."])
+async def test_palavra_interna_nao_chega_ao_cliente(text: str) -> None:
+    llm = FakeLLM(SEARCH, draft("not_found", text), draft("not_found", "Não encontrei isso."))
+
+    assert (await ask(llm)).text == "Não encontrei isso."
+
+
+async def test_documento_do_cliente_pode_ser_citado() -> None:
+    reply = await ask(FakeLLM(SEARCH, draft("answer", "Traga um documento com foto.", 1)))
+
+    assert reply.text.startswith("Traga um documento")

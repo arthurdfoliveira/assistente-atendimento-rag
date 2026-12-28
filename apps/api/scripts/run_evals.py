@@ -20,7 +20,7 @@ import time
 import uuid
 from collections import Counter
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -48,6 +48,7 @@ CHANNEL = "eval"
 PAUSE_SECONDS = 6
 # Tantas falhas seguidas do LLM indicam que a cota acabou
 MAX_OUTAGES = 3
+TIMEZONE = ZoneInfo("America/Sao_Paulo")
 
 
 def check(question: dict[str, Any], reply: Reply) -> list[str]:
@@ -97,6 +98,15 @@ def _check_text(rules: dict[str, Any], reply: Reply) -> list[str]:
     return missing + forbidden
 
 
+def fill_dates(text: str, today: date) -> str:
+    """Troca `{segunda}` pela próxima segunda com data, sempre depois de hoje.
+
+    "Na segunda às 17h" dava certo ou errado conforme o dia e a hora da rodada.
+    """
+    monday = today + timedelta(days=7 - today.weekday())
+    return text.replace("{segunda}", f"segunda, dia {monday:%d/%m},")
+
+
 def load_cases(paths: Sequence[Path], tags: Sequence[str]) -> list[dict[str, Any]]:
     cases = [
         {**case, "conjunto": path.stem}
@@ -132,8 +142,9 @@ class Runner:
         if content := case.get("documento"):
             respond = respond.with_search(PoisonedSearch(respond.search, content))
         for step in case.get("passos") or [case]:
-            reply = await self._send(respond, case["id"], step["pergunta"], history)
-            history += [Turn(True, step["pergunta"]), Turn(False, reply.text)]
+            question = fill_dates(step["pergunta"], datetime.now(TIMEZONE).date())
+            reply = await self._send(respond, case["id"], question, history)
+            history += [Turn(True, question), Turn(False, reply.text)]
             if reply.kind == "unavailable":
                 return None
             problems = check_step(step, reply) if "passos" in case else check(case, reply)
@@ -200,7 +211,7 @@ async def main(cases: Sequence[dict[str, Any]]) -> tuple[EvalRun, str]:
 
     durations = sorted(runner.durations)
     run = EvalRun(
-        data=datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat(),
+        data=datetime.now(TIMEZONE).date().isoformat(),
         versao=_version(),
         modelos=dict(runner.models),
         tempo_mediano=round(durations[len(durations) // 2], 1),
