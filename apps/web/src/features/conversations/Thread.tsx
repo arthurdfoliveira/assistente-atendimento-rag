@@ -45,7 +45,7 @@ export function Thread({ id }: { id: string }) {
           <ArrowLeft className="size-5" aria-hidden />
         </Link>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold">{customer_name ?? "Sem nome"}</h2>
+          <h2 className="truncate font-semibold">{customer_name ?? "Visitante"}</h2>
           <p className="text-xs text-stone-500">{channelName(channel)}</p>
         </div>
         <StatusBadge status={status} />

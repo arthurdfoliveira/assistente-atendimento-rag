@@ -52,7 +52,7 @@ function Row({ item }: { item: QueueItem }) {
       className="flex items-center gap-3 px-4 py-3 transition hover:bg-stone-50"
     >
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{item.customer_name ?? "Sem nome"}</p>
+        <p className="truncate font-medium">{item.customer_name ?? "Visitante"}</p>
         <p className="truncate text-sm text-stone-600">{item.last_message}</p>
         <p className="mt-1 text-xs text-stone-500">
           {item.reason ? REASONS[item.reason] : "Assumida pelo painel"} ·{" "}

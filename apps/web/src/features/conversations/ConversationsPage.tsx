@@ -101,7 +101,7 @@ function Row({ item }: { item: ConversationItem }) {
       }
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate font-medium">{item.customer_name ?? "Sem nome"}</span>
+        <span className="truncate font-medium">{item.customer_name ?? "Visitante"}</span>
         <time dateTime={item.last_message_at} className="shrink-0 text-xs text-stone-500">
           {shortMoment(item.last_message_at)}
         </time>

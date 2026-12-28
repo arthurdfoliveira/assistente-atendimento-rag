@@ -355,3 +355,87 @@ test("só apaga depois de confirmar, e nunca o que vem do seed", async () => {
   expect(confirm).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("button", { name: "Apagar Regras" })).toBeNull();
 });
+
+// --- chat do site ---
+
+type Chat = Schemas["ChatState"];
+
+/** Uma API de chat falsa, que grava a pergunta e responde quando o teste manda. */
+function liveChat(start: Partial<Chat> = {}) {
+  const chat: Chat = {
+    business: "Negócio Teste",
+    waiting: false,
+    with_human: false,
+    messages: [],
+    ...start,
+  };
+  const asked: Schemas["ChatQuestion"][] = [];
+  server.use(
+    http.get("*/api/chat", () => HttpResponse.json(chat)),
+    http.post("*/api/chat/messages", async ({ request }) => {
+      asked.push((await request.json()) as Schemas["ChatQuestion"]);
+      return new HttpResponse(null, { status: 202 });
+    }),
+  );
+  const at = "2027-01-04T12:00:00Z";
+  function answer(text: string) {
+    const last = asked.at(-1);
+    if (!last) throw new Error("nenhuma pergunta chegou");
+    chat.messages.push(
+      { id: last.id, role: "customer", text: last.text, created_at: at },
+      { id: `r${asked.length}`, role: "bot", text, created_at: at },
+    );
+  }
+  return { chat, asked, answer };
+}
+
+test("o chat abre sem login, mostra a espera e depois a resposta", async () => {
+  server.use(loggedOut);
+  const { answer } = liveChat();
+  const user = open("/chat");
+  expect(await screen.findByRole("heading", { name: "Negócio Teste" })).toBeVisible();
+
+  await user.type(screen.getByLabelText("Mensagem"), "oi{Enter}");
+  expect(await screen.findByText("Escrevendo a resposta…")).toBeInTheDocument();
+  await user.type(screen.getByLabelText("Mensagem"), "outra");
+  expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
+
+  answer("Olá! Como posso ajudar?");
+  expect(await screen.findByText("Olá! Como posso ajudar?", {}, { timeout: 3000 })).toBeVisible();
+  expect(screen.queryByText("Escrevendo a resposta…")).toBeNull();
+  // A provisória deu lugar à gravada, sem aparecer duas vezes
+  expect(screen.getAllByText("oi")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Enviar" })).toBeEnabled();
+});
+
+test("uma sugestão envia a pergunta pronta", async () => {
+  const { asked } = liveChat();
+  const user = open("/chat");
+
+  await user.click(await screen.findByRole("button", { name: "Quero agendar" }));
+
+  await waitFor(() => expect(asked.map((item) => item.text)).toEqual(["Quero agendar"]));
+  expect(screen.queryByText("Como posso ajudar?")).toBeNull();
+});
+
+test("o chat avisa a queda e mantém o texto", async () => {
+  liveChat();
+  server.use(http.post("*/api/chat/messages", () => fail(503, "O chat está fora do ar.")));
+  const user = open("/chat");
+
+  await user.type(await screen.findByLabelText("Mensagem"), "oi{Enter}");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("fora do ar");
+  expect(screen.getByLabelText("Mensagem")).toHaveValue("oi");
+});
+
+test("mostra quando quem responde é uma pessoa", async () => {
+  liveChat({
+    with_human: true,
+    messages: [{ id: "1", role: "human", text: "Sou a Ana.", created_at: "2027-01-04T12:00:00Z" }],
+  });
+  open("/chat");
+
+  expect(await screen.findByText("Você está com um atendente")).toBeVisible();
+  expect(screen.getByText("Atendente")).toBeVisible();
+});

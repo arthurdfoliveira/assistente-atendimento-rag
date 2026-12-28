@@ -7,12 +7,14 @@ import { AttendancePage } from "./features/attendance/AttendancePage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { useSession } from "./features/auth/session";
 import { BookingsPage } from "./features/bookings/BookingsPage";
+import { ChatPage } from "./features/chat/ChatPage";
 import { ConversationsPage } from "./features/conversations/ConversationsPage";
 import { DocumentsPage } from "./features/documents/DocumentsPage";
 
 export function App() {
   return (
     <Routes>
+      <Route path="/chat" element={<ChatPage />} />
       <Route path="/painel/*" element={<Panel />} />
       {/* A landing page pública entra aqui na sessão 16 */}
       <Route path="*" element={<Navigate to="/painel" replace />} />
