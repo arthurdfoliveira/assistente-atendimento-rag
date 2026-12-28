@@ -139,7 +139,7 @@ O passo a passo está em [docs/whatsapp.md](docs/whatsapp.md). O ambiente de tes
 - [x] Painel: login, conversas e documentos
 - [x] Painel: agendamentos, fila de atendimento e resposta manual
 - [x] Chat web
-- [ ] WhatsApp: adaptadores prontos (Meta e ambiente de testes da 360dialog), falta o teste real
+- [x] WhatsApp, demonstrado no ambiente de testes da 360dialog
 - [ ] Evals com taxa de acerto publicada aqui
 - [ ] Deploy e landing page com demonstração
 

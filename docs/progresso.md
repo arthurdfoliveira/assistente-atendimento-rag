@@ -396,7 +396,7 @@ rodada completa** depois das correções: a cota do dia acabou.
 
 ---
 
-## Sessão 11 (Dia 11): 2026-12-28 (código concluído, falta o teste no WhatsApp)
+## Sessão 11 (Dia 11): 2026-12-28 (concluída)
 
 ### Feito
 
@@ -405,7 +405,9 @@ rodada completa** depois das correções: a cota do dia acabou.
 - **Adaptador do WhatsApp:** assinatura HMAC, cadastro do webhook, várias mensagens por
   envio e clientes que escondem o telefone.
 - **Conferido no navegador** com a IA real: pergunta, continuação, recarregar a página e
-  largura de celular. O WhatsApp só foi testado com exemplos no formato da Meta.
+  largura de celular.
+- **WhatsApp testado de verdade** pelo Arthur, no ambiente de testes da 360dialog. Pelo
+  número da Meta, só com exemplos.
 
 ### Decisões e aprendizados
 
@@ -425,9 +427,8 @@ rodada completa** depois das correções: a cota do dia acabou.
 - [x] Arthur testar o chat no navegador, com resposta do atendente.
 - [x] ~~Número de teste da Meta.~~ Bloqueado em 28/12, de forma permanente até verificar uma
       empresa (`BUSINESS_VERIFICATION_NEEDED`, erro 131031). O adaptador continua no código.
-- [ ] Arthur testar pela 360dialog, seguindo [whatsapp.md](whatsapp.md). São 25 envios no
-      total: guardar a maior parte para o vídeo.
-- [ ] Conferir se o nono dígito do celular atrapalha o envio (código 131030).
+- [x] Arthur testar pela 360dialog, seguindo [whatsapp.md](whatsapp.md). São 25 envios no
+      total: guardar o que resta para o vídeo.
 - [ ] Limite de mensagens por visitante (sessão 13): **o chat não pode ir ao ar sem ele.**
 - [ ] **Próxima: sessão 12 (Dia 12)** do plano.
 
