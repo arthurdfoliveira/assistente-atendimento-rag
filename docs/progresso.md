@@ -321,11 +321,43 @@ rodada completa** depois das correções: a cota do dia acabou.
 
 ### Pendências
 
-- [ ] **Próxima: sessão 9 (Dia 9),** painel: login, upload e lista de conversas.
 - [x] Rodada completa em 2026-12-28: 53 de 61, com 5 sem modelo disponível e 1 falso
       erro da correção. Os 2 erros reais foram corrigidos (negar vaga sem consultar a
       agenda e recitar regras em vez de oferecer horários).
 - [x] Repasse testado pelo Arthur em 2026-12-24.
+
+---
+
+## Sessão 9 (Dia 9): 2026-12-28 (concluída)
+
+### Feito
+
+- **Painel em http://localhost:5173/painel:** login, conversas (lista, filtro e
+  histórico com o modelo que respondeu) e documentos (envio, estado e exclusão).
+- **API do painel** em `/api`, com cookie de sessão, limite de tentativas e isolamento
+  por negócio.
+- **Envio processado pelo worker,** com o erro explicado na tela.
+- **CI do front:** tipos em dia, lint, testes e build.
+- **Conferido no navegador,** em tela cheia e em 390 px de largura.
+
+### Decisões e aprendizados
+
+- **Ler as conversas achou um erro que os evals não pegavam:** o bot dizia "não temos
+  piscina" sem nenhum documento afirmar isso. Quando não acha, ele não pode mais negar
+  que exista.
+- **A sessão do banco só é confirmada antes de enfileirar:** se fosse depois, o worker
+  poderia procurar um documento que ainda não existe.
+- **Um teste percorre todas as rotas `/api`** e falha se alguma abrir sem login.
+- **Checagem de saúde do worker** importava o app inteiro e estourava o tempo: agora só
+  lê o sinal de vida no Redis.
+
+### Pendências
+
+- [ ] **Próxima: sessão 10 (Dia 10),** painel: agendamentos, fila de atendimento,
+      resposta manual e botão de desligar o bot.
+- [ ] Arthur criar o próprio usuário com `make usuario`.
+- [ ] Se o worker cair no meio de um documento no modo de produção, ele fica
+      "processando". Dá para apagar e enviar de novo.
 
 ---
 
@@ -454,8 +486,8 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 9 do docs/plano.md:
-painel com login, documentos e conversas. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 10 do docs/plano.md:
+painel com agendamentos, atendimento e resposta manual. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

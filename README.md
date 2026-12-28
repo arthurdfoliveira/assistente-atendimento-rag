@@ -21,7 +21,7 @@ loja, a meta é trocar só os documentos e a configuração, sem mexer no códig
 | Agente | PydanticAI com uma cadeia de modelos gratuitos (Gemini e Groq) | |
 | Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
 | Canais | Telegram | Chat web e WhatsApp (número de teste) |
-| Web | | React, TypeScript, Vite |
+| Web | Painel em React 19, TypeScript, Vite, Tailwind e TanStack Query | Landing page |
 | Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions | Evals sob demanda |
 
 O projeto usa só planos gratuitos. As decisões e os motivos estão no
@@ -71,6 +71,14 @@ negócio, e o código confere cada resposta antes de enviar:
 - se o modelo errar de novo depois de avisado, o cliente recebe "não encontrei com
   segurança", e não o palpite.
 
+### Abrir o painel
+
+Crie o seu usuário (a senha é pedida na hora) e abra <http://localhost:5173/painel>:
+
+```bash
+make usuario EMAIL=voce@exemplo.com
+```
+
 ### Usar em outro nicho
 
 Copie `seed/academia` para, por exemplo, `seed/barbearia`, troque o
@@ -103,6 +111,8 @@ validado, e um erro é apontado antes de mudar o banco.
 | `make evals` | Avalia as respostas com o LLM real (gasta a cota gratuita) |
 | `make agendamentos` | Lista as reservas confirmadas |
 | `make atendimentos` | Lista quem espera um atendente |
+| `make usuario EMAIL=...` | Cria um usuário do painel ou troca a senha |
+| `make tipos` | Gera os tipos do painel a partir da API |
 | `make lint` | Checa formatação, erros e tipos |
 | `make fmt` | Formata o código |
 
@@ -118,7 +128,8 @@ validado, e um erro é apontado antes de mudar o banco.
 - [x] Agendamento com vagas reais, confirmação e cancelamento
 - [x] Repasse para humano, com horário de atendimento
 - [x] Defesas contra manipulação do bot, com evals de ataque
-- [ ] Painel do atendente
+- [x] Painel: login, conversas e documentos
+- [ ] Painel: agendamentos, fila de atendimento e resposta manual
 - [ ] Chat web e WhatsApp
 - [ ] Evals com taxa de acerto publicada aqui
 - [ ] Deploy e landing page com demonstração

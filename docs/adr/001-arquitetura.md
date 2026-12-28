@@ -293,6 +293,23 @@ JWT em `localStorage`, mais simples porém mais exposto.
 **Consequências:** as rotas do painel precisam de guarda no front, e a API
 valida o cookie em cada rota protegida.
 
+**Revisão na sessão 9 (2026-12-28):**
+
+- **Sem cadastro aberto:** o usuário nasce por comando (`make usuario`), com senha
+  guardada em argon2.
+- **Sessão de 8 h em cookie `httpOnly`, `SameSite=Lax`,** e o usuário é consultado a
+  cada chamada: apagá-lo derruba a sessão na hora.
+- **5 tentativas de login por e-mail a cada 15 min,** contadas no Redis. Se o Redis
+  cair, o login fecha. O preço: quem souber o e-mail pode bloquear a conta por 15 min.
+- **Documento enviado é processado pelo worker.** O modelo de embedding ocupa uns
+  500 MB, e carregá-lo também na API dobraria a memória. A versão antiga continua
+  valendo até a nova ficar pronta.
+- **Tipos do front gerados do OpenAPI** (`make tipos`), e o CI falha se estiverem
+  desatualizados.
+- **TypeScript 5.9 e sem plugin de acessibilidade do ESLint:** o gerador de tipos e o
+  `typescript-eslint` ainda não aceitam versões mais novas, e o plugin não suporta o
+  ESLint 10.
+
 ### 9. Evals: sob demanda, com avaliação por regras
 
 **Decisão:**

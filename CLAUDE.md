@@ -16,6 +16,8 @@
 - make conversa → conversa com o bot no terminal (gasta a cota do LLM)
 - make agendamentos → reservas confirmadas no banco
 - make atendimentos → quem está esperando um atendente
+- make usuario EMAIL=... → usuário do painel (http://localhost:5173/painel)
+- make tipos  → gera os tipos do front; rode ao mudar rota ou schema da API
 - make lint   → ruff + mypy (api), eslint + tsc (web)
 - make evals  → roda evals/ contra o agente (sob demanda, nunca no push)
 
@@ -28,6 +30,8 @@
 - Reserva e cancelamento: proposta em uma mensagem, confirmação em outra, garantidas
   por app/services/booking.py. O texto de "agendado" sai do sistema, nunca do LLM.
 - Toda entrada/saída de API usa schema Pydantic.
+- Rotas do painel ficam em /api, exigem login (UserDep) e filtram por user.tenant_id.
+- Front em apps/web/src/features/<assunto>: telas, e queries.ts com as chamadas à API.
 
 ## Neutralidade de nicho
 - Nada específico de academia fora de seed/ e da configuração do negócio.
