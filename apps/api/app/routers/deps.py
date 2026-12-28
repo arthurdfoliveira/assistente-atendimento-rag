@@ -1,11 +1,13 @@
 """Dependências comuns às rotas do painel."""
 
+from collections.abc import Mapping
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.channels.base import Channel
 from app.core.config import Settings
 from app.core.security import SESSION_COOKIE, read_session_token
 from app.models import User
@@ -38,10 +40,16 @@ def get_queue(request: Request) -> TaskQueue:
     return queue
 
 
+def get_channels(request: Request) -> Mapping[str, Channel]:
+    channels: Mapping[str, Channel] = request.app.state.channels
+    return channels
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 SessionsDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_sessions)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
 QueueDep = Annotated[TaskQueue, Depends(get_queue)]
+ChannelsDep = Annotated[Mapping[str, Channel], Depends(get_channels)]
 
 
 def get_jwt_secret(settings: SettingsDep) -> str:

@@ -26,6 +26,7 @@ CALL_COMMANDS = {
 }
 RETURN_COMMANDS = {"voltar", "voltar ao bot", "voltar para o bot"}
 
+BOT_OFF = 'O assistente está indisponível agora. Escreva "atendente" para falar com a nossa equipe.'
 WELCOME_BACK = "Voltei! Como posso ajudar?"
 RETURN_TIP = 'Para voltar a falar comigo, escreva "voltar".'
 SEARCH_DAYS = 30
@@ -39,7 +40,9 @@ def is_return_command(text: str) -> bool:
     return normalize(text) in RETURN_COMMANDS
 
 
-def handoff_message(business: BusinessConfig, now: datetime, reason: HandoffReason) -> str:
+def handoff_message(
+    business: BusinessConfig, now: datetime, reason: HandoffReason, *, bot_enabled: bool = True
+) -> str:
     now = now.astimezone(business.zone)
     opening = next_opening(business, now)
     if opening == now:
@@ -49,7 +52,8 @@ def handoff_message(business: BusinessConfig, now: datetime, reason: HandoffReas
         status += " Seu pedido ficou registrado"
         status += f", e a resposta vem a partir de {format_moment(opening)}." if opening else "."
     sorry = "Sinto muito pelo transtorno. " if reason is HandoffReason.UPSET else ""
-    parts = [sorry + status, business.support_notice, RETURN_TIP]
+    # Com o bot desligado não há para quem voltar
+    parts = [sorry + status, business.support_notice, RETURN_TIP if bot_enabled else ""]
     return "\n\n".join(part for part in parts if part)
 
 

@@ -4,6 +4,7 @@ from datetime import datetime
 
 from sqlalchemy import func, or_, select, text, true
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.channels.base import IncomingMessage
@@ -49,6 +50,44 @@ async def lock(session: AsyncSession, conversation_id: uuid.UUID) -> Conversatio
         .with_for_update(key_share=True)
     )
     return (await session.scalars(query)).one()
+
+
+class ConversationBusyError(Exception):
+    """O bot está com a conversa travada, no meio de uma resposta."""
+
+
+# Código do Postgres para "desisti de esperar a trava"
+LOCK_NOT_AVAILABLE = "55P03"
+
+
+async def lock_for_panel(
+    session: AsyncSession, tenant_id: uuid.UUID, conversation_id: uuid.UUID
+) -> Conversation | None:
+    """Trava a conversa, mas desiste logo: há uma pessoa esperando diante da tela.
+
+    Uma resposta do LLM pode levar dezenas de segundos com a trava na mão.
+    """
+    await session.execute(text("SET LOCAL lock_timeout = '3s'"))
+    query = (
+        select(Conversation)
+        .where(Conversation.tenant_id == tenant_id, Conversation.id == conversation_id)
+        .with_for_update(key_share=True)
+    )
+    try:
+        return (await session.scalars(query)).one_or_none()
+    except DBAPIError as error:
+        if getattr(error.orig, "sqlstate", None) == LOCK_NOT_AVAILABLE:
+            raise ConversationBusyError from None
+        raise
+
+
+async def find_by_external_id(
+    session: AsyncSession, conversation: Conversation, external_id: str
+) -> Message | None:
+    query = select(Message).where(
+        Message.conversation_id == conversation.id, Message.external_id == external_id
+    )
+    return (await session.scalars(query)).one_or_none()
 
 
 async def find_incoming(
@@ -100,6 +139,17 @@ async def recent(
     return (await session.scalars(query)).all()[::-1]
 
 
+async def last_reply(session: AsyncSession, conversation_id: uuid.UUID) -> str | None:
+    """O último texto que o cliente recebeu, do bot ou de um atendente."""
+    query = (
+        select(Message.content)
+        .where(Message.conversation_id == conversation_id, Message.role != MessageRole.CUSTOMER)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return await session.scalar(query)
+
+
 def add_reply(
     session: AsyncSession, conversation: Conversation, content: str, model: str | None
 ) -> None:
@@ -113,6 +163,23 @@ def add_reply(
             model=model,
         )
     )
+
+
+async def add_human_reply(
+    session: AsyncSession, conversation: Conversation, content: str, external_id: str
+) -> Message:
+    message = Message(
+        tenant_id=conversation.tenant_id,
+        conversation_id=conversation.id,
+        channel=conversation.channel,
+        external_id=external_id,
+        role=MessageRole.HUMAN,
+        content=content,
+    )
+    session.add(message)
+    await session.flush()
+    await session.refresh(message)  # a hora vem do banco
+    return message
 
 
 async def mark_processed(session: AsyncSession, message: Message) -> None:

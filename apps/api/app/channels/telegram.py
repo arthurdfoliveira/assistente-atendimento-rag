@@ -10,14 +10,14 @@ from typing import Any
 import httpx2
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
-from app.channels.base import IncomingMessage
+from app.channels.base import ChannelError, IncomingMessage
 
 # O Telegram envia o secret_token do setWebhook neste header, em toda chamada
 SECRET_HEADER = "x-telegram-bot-api-secret-token"  # noqa: S105 (nome do header, não segredo)
 API_BASE = "https://api.telegram.org"
 
 
-class TelegramError(Exception):
+class TelegramError(ChannelError):
     """Falha ao falar com a API do Telegram. A mensagem nunca contém o token."""
 
 

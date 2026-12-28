@@ -16,7 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import create_engine, create_session_factory
 from app.core.logging import configure_logging
 from app.queue.arq import create_redis
-from app.routers import auth, conversations, documents, webhooks
+from app.routers import attendance, auth, bookings, bot, conversations, documents, webhooks
 
 
 class HealthResponse(BaseModel):
@@ -60,8 +60,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         generate_unique_id_function=lambda route: route.name,
     )
     app.state.settings = settings
-    for router in (webhooks.router, auth.router, documents.router, conversations.router):
-        app.include_router(router)
+    for module in (webhooks, auth, documents, conversations, attendance, bookings, bot):
+        app.include_router(module.router)
 
     @app.get("/health", response_model=HealthResponse, tags=["infra"])
     async def health() -> HealthResponse:

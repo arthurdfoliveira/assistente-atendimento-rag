@@ -80,11 +80,10 @@ class MessageProcessor:
             if message.processed_at is not None:
                 return
 
-            if tenant.bot_enabled:
-                reply = await self._answer(session, tenant, conversation, incoming)
-                if reply is not None:
-                    await self._channels[incoming.channel].send_text(incoming.chat_id, reply.text)
-                    conversations.add_reply(session, conversation, reply.text, reply.model)
+            reply = await self._answer(session, tenant, conversation, incoming)
+            if reply is not None:
+                await self._channels[incoming.channel].send_text(incoming.chat_id, reply.text)
+                conversations.add_reply(session, conversation, reply.text, reply.model)
 
             await conversations.mark_processed(session, message)
 
@@ -99,19 +98,27 @@ class MessageProcessor:
     ) -> Reply | None:
         """A resposta para esta mensagem, ou None para ficar calado."""
         if conversation.status is ConversationStatus.HUMAN:
-            if not handoff.is_return_command(incoming.text):
+            if not (tenant.bot_enabled and handoff.is_return_command(incoming.text)):
                 return None  # quem responde agora é o atendente
             await handoffs.finish(session, conversation)
             return Reply(handoff.WELCOME_BACK, "chat")
 
+        calls_human = handoff.is_call_command(incoming.text) and bool(tenant.config)
+        if not tenant.bot_enabled and not calls_human:
+            # Avisa uma vez só: repetir a cada mensagem seria pior do que o silêncio
+            told = await conversations.last_reply(session, conversation.id) == handoff.BOT_OFF
+            return None if told else Reply(handoff.BOT_OFF, "unavailable")
+
         if len(incoming.text) > MAX_QUESTION_CHARS:
             return Reply(TOO_LONG, "chat")
 
-        if handoff.is_call_command(incoming.text) and tenant.config:
+        if calls_human:
             # Sem passar pelo LLM: funciona mesmo com todos os modelos fora do ar
             business = BusinessConfig.from_tenant(tenant.name, tenant.config)
             reason = HandoffReason.REQUESTED
-            text = handoff.handoff_message(business, datetime.now(UTC), reason)
+            text = handoff.handoff_message(
+                business, datetime.now(UTC), reason, bot_enabled=tenant.bot_enabled
+            )
             reply = Reply(text, "action", handoff=reason)
         else:
             previous = await conversations.recent(session, conversation.id, HISTORY_LIMIT)

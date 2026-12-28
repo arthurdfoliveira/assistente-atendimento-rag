@@ -2,37 +2,55 @@
 
 import uuid
 from collections.abc import Iterator, Sequence
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from redis import Redis
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.channels.base import ChannelError
 from app.core.config import Settings
 from app.core.security import hash_password
 from app.main import create_app
 from app.models import (
     EMBEDDING_DIM,
+    Booking,
+    BookingStatus,
     Chunk,
     Conversation,
     ConversationStatus,
     Document,
     DocumentStatus,
+    Handoff,
+    HandoffReason,
     Message,
     MessageRole,
+    Resource,
+    Slot,
     Tenant,
     User,
 )
 from app.queue.base import QueueUnavailableError
 from app.rag.ingestion import DocumentIngestor
+from app.repositories import conversations
 from app.routers.conversations import PAGE_SIZE
-from app.routers.deps import get_queue
+from app.routers.deps import get_channels, get_queue
+from app.services.attendance import BOT_IS_BACK, FINISHED
 from app.services.documents import MAX_UPLOAD_BYTES, DocumentProcessor
 from app.services.login import MAX_ATTEMPTS
 
 Sessions = async_sessionmaker[AsyncSession]
+
+CONFIG: dict[str, Any] = {
+    "description": "um negócio",
+    "tone": "Direto",
+    "timezone": "America/Sao_Paulo",
+    "human_support_hours": [{"days": ["seg"], "opens": "09:00", "closes": "18:00"}],
+    "resource_types": [{"key": "corte", "label": "barbeiro", "booking_label": "Corte de cabelo"}],
+}
 
 PASSWORD = "senha-bem-comprida"
 # Calculado uma vez: o argon2 é lento de propósito
@@ -90,8 +108,26 @@ def queue() -> FakeQueue:
     return FakeQueue()
 
 
+class FakeChannel:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+        self.broken = False
+
+    async def send_text(self, chat_id: str, text: str) -> None:
+        if self.broken:
+            raise ChannelError("falha simulada")
+        self.sent.append((chat_id, text))
+
+
 @pytest.fixture
-def client(migrated_url: str, redis_url: str, queue: FakeQueue) -> Iterator[TestClient]:
+def channel() -> FakeChannel:
+    return FakeChannel()
+
+
+@pytest.fixture
+def client(
+    migrated_url: str, redis_url: str, queue: FakeQueue, channel: FakeChannel
+) -> Iterator[TestClient]:
     Redis.from_url(redis_url).flushdb()
     settings = Settings(
         app_env="test",
@@ -101,6 +137,7 @@ def client(migrated_url: str, redis_url: str, queue: FakeQueue) -> Iterator[Test
     )
     app = create_app(settings)
     app.dependency_overrides[get_queue] = lambda: queue
+    app.dependency_overrides[get_channels] = lambda: {"telegram": channel}
     with TestClient(app) as test_client:
         yield test_client
 
@@ -385,20 +422,328 @@ async def test_detalhe_traz_as_mensagens_em_ordem(
     conversation_id = await add_conversation(sessions, tenant, "1", "um", "dois", "três")
     login(client)
 
-    detail = client.get(f"/api/conversations/{conversation_id}").json()
+    found = detail(client, conversation_id)
 
-    assert [item["content"] for item in detail["messages"]] == ["um", "dois", "três"]
-    assert [item["model"] for item in detail["messages"]] == [None, "modelo", None]
+    assert [item["content"] for item in found["messages"]] == ["um", "dois", "três"]
+    assert [item["model"] for item in found["messages"]] == [None, "modelo", None]
+
+
+# --- atendimento ---
+
+
+def send(client: TestClient, conversation_id: uuid.UUID, text: str, key: str | None = None) -> Any:
+    return client.post(
+        f"/api/conversations/{conversation_id}/messages",
+        json={"id": key or str(uuid.uuid4()), "text": text},
+    )
+
+
+def detail(client: TestClient, conversation_id: uuid.UUID) -> Any:
+    return client.get(f"/api/conversations/{conversation_id}").json()
+
+
+async def test_responder_envia_ao_cliente_e_assume_a_conversa(
+    client: TestClient, tenant: Tenant, sessions: Sessions, channel: FakeChannel
+) -> None:
+    conversation_id = await add_conversation(sessions, tenant, "7", "oi")
+    login(client)
+
+    response = send(client, conversation_id, "  Olá, sou a Ana.  ")
+
+    assert (response.status_code, response.json()["role"]) == (201, "human")
+    assert channel.sent == [("7", "Olá, sou a Ana.")]
+    after = detail(client, conversation_id)
+    assert after["status"] == "human"
+    assert after["messages"][-1]["content"] == "Olá, sou a Ana."
+
+
+async def test_clique_duplo_envia_uma_vez(
+    client: TestClient, tenant: Tenant, sessions: Sessions, channel: FakeChannel
+) -> None:
+    conversation_id = await add_conversation(sessions, tenant, "7", "oi")
+    login(client)
+    key = str(uuid.uuid4())
+
+    first, second = (send(client, conversation_id, "Olá", key) for _ in range(2))
+
+    assert first.json() == second.json()
+    assert len(channel.sent) == 1
+
+
+async def test_falha_no_canal_nao_grava_nem_assume(
+    client: TestClient, tenant: Tenant, sessions: Sessions, channel: FakeChannel
+) -> None:
+    conversation_id = await add_conversation(sessions, tenant, "7", "oi")
+    login(client)
+    key = str(uuid.uuid4())
+
+    channel.broken = True
+    failed = send(client, conversation_id, "Olá", key)
+
+    assert failed.status_code == 502
+    assert "não foi entregue" in failed.json()["detail"]
+    after = detail(client, conversation_id)
+    assert (after["status"], len(after["messages"])) == ("bot", 1)
+
+    channel.broken = False
+    assert send(client, conversation_id, "Olá", key).status_code == 201
+
+
+async def test_nao_atropela_o_bot_no_meio_de_uma_resposta(
+    client: TestClient, tenant: Tenant, sessions: Sessions, channel: FakeChannel
+) -> None:
+    conversation_id = await add_conversation(sessions, tenant, "7", "oi")
+    login(client)
+
+    async with sessions.begin() as session:
+        await conversations.lock(session, conversation_id)  # como o worker faz
+        busy = send(client, conversation_id, "Olá")
+
+    assert busy.status_code == 409
+    assert "bot está respondendo" in busy.json()["detail"]
+    assert channel.sent == []
+    assert send(client, conversation_id, "Olá").status_code == 201
+
+
+@pytest.mark.parametrize("text", ["", "   ", "a" * 2001])
+async def test_resposta_vazia_ou_enorme_e_recusada(
+    client: TestClient, tenant: Tenant, sessions: Sessions, channel: FakeChannel, text: str
+) -> None:
+    conversation_id = await add_conversation(sessions, tenant, "7", "oi")
+    login(client)
+
+    assert send(client, conversation_id, text).status_code == 422
+    assert channel.sent == []
+
+
+async def test_nao_responde_conversa_encerrada_nem_canal_desligado(
+    client: TestClient, tenant: Tenant, sessions: Sessions
+) -> None:
+    closed = await add_conversation(sessions, tenant, "1", "oi", status=ConversationStatus.CLOSED)
+    other = await add_conversation(sessions, tenant, "2", "oi")
+    async with sessions.begin() as session:
+        await session.execute(
+            update(Conversation).where(Conversation.id == other).values(channel="outro")
+        )
+    login(client)
+
+    assert "encerrada" in send(client, closed, "Olá").json()["detail"]
+    assert "desligado" in send(client, other, "Olá").json()["detail"]
+
+
+async def test_encerrar_devolve_ao_bot_e_avisa_uma_vez(
+    client: TestClient, tenant: Tenant, sessions: Sessions, channel: FakeChannel
+) -> None:
+    conversation_id = await add_conversation(
+        sessions, tenant, "7", "oi", status=ConversationStatus.HUMAN
+    )
+    await add_handoff(sessions, tenant, conversation_id)
+    login(client)
+
+    for _ in range(2):
+        assert client.post(f"/api/conversations/{conversation_id}/finish").status_code == 204
+
+    assert channel.sent == [("7", f"{FINISHED} {BOT_IS_BACK}")]
+    assert detail(client, conversation_id)["status"] == "bot"
+    assert client.get("/api/attendance").json() == []
+
+
+async def test_encerrar_funciona_mesmo_se_o_cliente_bloqueou_o_bot(
+    client: TestClient, tenant: Tenant, sessions: Sessions, channel: FakeChannel
+) -> None:
+    conversation_id = await add_conversation(
+        sessions, tenant, "7", "oi", status=ConversationStatus.HUMAN
+    )
+    login(client)
+    channel.broken = True
+
+    assert client.post(f"/api/conversations/{conversation_id}/finish").status_code == 204
+
+    after = detail(client, conversation_id)
+    assert (after["status"], len(after["messages"])) == ("bot", 1)
+
+
+async def add_handoff(
+    sessions: Sessions,
+    tenant: Tenant,
+    conversation_id: uuid.UUID,
+    reason: HandoffReason = HandoffReason.REQUESTED,
+    ago: timedelta = timedelta(),
+) -> None:
+    async with sessions.begin() as session:
+        session.add(
+            Handoff(
+                tenant_id=tenant.id,
+                conversation_id=conversation_id,
+                reason=reason,
+                created_at=datetime.now(UTC) - ago,
+            )
+        )
+
+
+async def customer_says(sessions: Sessions, conversation_id: uuid.UUID, *texts: str) -> None:
+    async with sessions.begin() as session:
+        conversation = await session.get_one(Conversation, conversation_id)
+        for text in texts:
+            session.add(
+                Message(
+                    tenant_id=conversation.tenant_id,
+                    conversation_id=conversation_id,
+                    channel=conversation.channel,
+                    role=MessageRole.CUSTOMER,
+                    content=text,
+                )
+            )
+            await session.flush()
+
+
+async def test_fila_mostra_primeiro_quem_espera_ha_mais_tempo(
+    client: TestClient, tenant: Tenant, sessions: Sessions
+) -> None:
+    human = ConversationStatus.HUMAN
+    recent = await add_conversation(sessions, tenant, "1", "oi", status=human)
+    oldest = await add_conversation(
+        sessions, tenant, "2", "socorro", "Chamei um atendente.", status=human
+    )
+    taken = await add_conversation(sessions, tenant, "3", "oi")
+    await add_conversation(sessions, tenant, "4", "com o bot")
+    await add_handoff(sessions, tenant, recent, ago=timedelta(minutes=1))
+    await add_handoff(sessions, tenant, oldest, HandoffReason.UPSET, ago=timedelta(hours=1))
+    login(client)
+    send(client, taken, "Posso ajudar?")
+
+    queue = client.get("/api/attendance").json()
+
+    assert [item["customer_name"] for item in queue] == ["Cliente 2", "Cliente 1", "Cliente 3"]
+    assert [item["reason"] for item in queue] == ["upset", "requested", None]
+    assert queue[2]["waiting_since"] is None  # já respondido
+    assert queue[0]["last_message"] == "socorro"  # a do cliente, e não a do bot
+
+
+async def test_espera_conta_da_primeira_mensagem_sem_resposta(
+    client: TestClient, tenant: Tenant, sessions: Sessions
+) -> None:
+    conversation_id = await add_conversation(
+        sessions, tenant, "1", "oi", status=ConversationStatus.HUMAN
+    )
+    await add_handoff(sessions, tenant, conversation_id)
+    login(client)
+    send(client, conversation_id, "Oi! Me conta.")
+    assert client.get("/api/attendance").json()[0]["waiting_since"] is None
+
+    await customer_says(sessions, conversation_id, "minha dúvida é", "sobre o preço")
+
+    (item,) = client.get("/api/attendance").json()
+    messages = detail(client, conversation_id)["messages"]
+    assert item["waiting_since"] == messages[-2]["created_at"]
+    assert item["last_message"] == "sobre o preço"
+
+
+async def test_resposta_antiga_nao_conta_para_um_pedido_novo(
+    client: TestClient, tenant: Tenant, sessions: Sessions
+) -> None:
+    conversation_id = await add_conversation(sessions, tenant, "1", "oi")
+    login(client)
+    send(client, conversation_id, "Resolvido!")
+    client.post(f"/api/conversations/{conversation_id}/finish")
+
+    async with sessions.begin() as session:
+        await session.execute(update(Conversation).values(status=ConversationStatus.HUMAN))
+    await add_handoff(sessions, tenant, conversation_id)
+
+    assert client.get("/api/attendance").json()[0]["waiting_since"] is not None
+
+
+# --- agendamentos ---
+
+
+async def add_booking(
+    sessions: Sessions,
+    tenant: Tenant,
+    name: str,
+    starts_at: datetime,
+    status: BookingStatus = BookingStatus.CONFIRMED,
+) -> None:
+    async with sessions.begin() as session:
+        resource = Resource(tenant_id=tenant.id, type="corte", name=f"João {name}", capacity=1)
+        session.add(resource)
+        await session.flush()
+        slot = Slot(
+            tenant_id=tenant.id,
+            resource_id=resource.id,
+            starts_at=starts_at,
+            ends_at=starts_at + timedelta(hours=1),
+        )
+        session.add(slot)
+        await session.flush()
+        session.add(
+            Booking(
+                tenant_id=tenant.id,
+                slot_id=slot.id,
+                channel="telegram",
+                external_chat_id="1",
+                customer_name=name,
+                status=status,
+            )
+        )
+
+
+async def test_agendamentos_futuros_em_ordem(
+    client: TestClient, tenant: Tenant, sessions: Sessions
+) -> None:
+    async with sessions.begin() as session:
+        await session.execute(update(Tenant).values(config=CONFIG))
+    other = await add_tenant(sessions, "b")
+    now = datetime.now(UTC)
+    await add_booking(sessions, tenant, "Depois", now + timedelta(days=3))
+    await add_booking(sessions, tenant, "Antes", now + timedelta(days=1))
+    await add_booking(sessions, tenant, "Passado", now - timedelta(days=2))
+    await add_booking(
+        sessions, tenant, "Desistiu", now + timedelta(days=1), BookingStatus.CANCELLED
+    )
+    await add_booking(sessions, other, "De outro negócio", now + timedelta(days=1))
+    login(client)
+
+    listing = client.get("/api/bookings").json()
+
+    assert listing["timezone"] == "America/Sao_Paulo"
+    assert [item["customer_name"] for item in listing["items"]] == ["Antes", "Depois"]
+    assert listing["items"][0]["label"] == "Corte de cabelo"
+
+
+async def test_sem_configuracao_a_agenda_vem_vazia(client: TestClient, tenant: Tenant) -> None:
+    login(client)
+
+    assert client.get("/api/bookings").json()["items"] == []
+
+
+# --- liga e desliga ---
+
+
+async def test_desligar_o_bot_so_afeta_o_proprio_negocio(
+    client: TestClient, tenant: Tenant, sessions: Sessions
+) -> None:
+    other = await add_tenant(sessions, "b")
+    login(client)
+    assert client.get("/api/bot").json() == {"enabled": True}
+
+    assert client.put("/api/bot", json={"enabled": False}).status_code == 200
+
+    assert client.get("/api/bot").json() == {"enabled": False}
+    async with sessions() as session:
+        assert (await session.get_one(Tenant, other.id)).bot_enabled is True
 
 
 # --- isolamento ---
 
 
 async def test_um_negocio_nao_ve_nada_de_outro(
-    client: TestClient, tenant: Tenant, sessions: Sessions
+    client: TestClient, tenant: Tenant, sessions: Sessions, channel: FakeChannel
 ) -> None:
     other = await add_tenant(sessions, "b")
-    conversation_id = await add_conversation(sessions, other, "1", "segredo")
+    conversation_id = await add_conversation(
+        sessions, other, "1", "segredo", status=ConversationStatus.HUMAN
+    )
     async with sessions.begin() as session:
         document = Document(
             tenant_id=other.id,
@@ -413,4 +758,8 @@ async def test_um_negocio_nao_ve_nada_de_outro(
     assert client.get("/api/documents").json() == []
     assert client.get("/api/conversations").json()["items"] == []
     assert client.get(f"/api/conversations/{conversation_id}").status_code == 404
+    assert client.get("/api/attendance").json() == []
+    assert send(client, conversation_id, "Olá").status_code == 404
+    assert client.post(f"/api/conversations/{conversation_id}/finish").status_code == 404
+    assert channel.sent == []
     assert client.delete(f"/api/documents/{document.id}").status_code == 404

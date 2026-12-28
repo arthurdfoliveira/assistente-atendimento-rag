@@ -25,7 +25,7 @@ from app.models import (
     Tenant,
 )
 from app.services.answering import Inquiry
-from app.services.handoff import WELCOME_BACK
+from app.services.handoff import BOT_OFF, WELCOME_BACK
 from app.services.messages import HISTORY_LIMIT, MAX_QUESTION_CHARS, TOO_LONG, MessageProcessor
 
 Sessions = async_sessionmaker[AsyncSession]
@@ -216,16 +216,34 @@ async def test_com_humano_atendendo_o_bot_fica_calado(
     assert last.processed_at is not None
 
 
-async def test_bot_desligado_salva_mas_nao_responde(
-    processor: MessageProcessor, channel: FakeChannel, sessions: Sessions
+async def test_bot_desligado_avisa_uma_vez_e_nao_usa_o_llm(
+    processor: MessageProcessor, channel: FakeChannel, responder: FakeResponder, sessions: Sessions
 ) -> None:
     async with sessions.begin() as session:
         session.add(Tenant(slug="negocio-teste", name="Negócio", bot_enabled=False))
 
-    await processor.process(make_message())
+    await processor.process(make_message("1"))
+    await processor.process(make_message("2", text="alô?"))
 
-    assert channel.sent == []
-    assert len(await saved_messages(sessions)) == 1
+    assert channel.sent == [("9", BOT_OFF)]
+    assert responder.inquiries == []
+    contents = [item.content for item in await saved_messages(sessions)]
+    assert contents == ["oi", BOT_OFF, "alô?"]
+
+
+async def test_bot_desligado_ainda_chama_atendente(
+    processor: MessageProcessor, channel: FakeChannel, sessions: Sessions
+) -> None:
+    async with sessions.begin() as session:
+        session.add(Tenant(slug="negocio-teste", name="Negócio", bot_enabled=False, config=CONFIG))
+
+    await processor.process(make_message("1", text="atendente"))
+    assert await open_handoffs(sessions) == [HandoffReason.REQUESTED]
+    # Não há bot para onde voltar: nem a dica aparece, nem o comando tira da fila
+    assert "voltar" not in channel.sent[0][1]
+    await processor.process(make_message("2", text="voltar"))
+    assert len(channel.sent) == 1
+    assert await open_handoffs(sessions) == [HandoffReason.REQUESTED]
 
 
 async def test_reenvio_nao_reabre_conversa_encerrada(

@@ -2,10 +2,11 @@
 
 import uuid
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.models import ConversationStatus, DocumentStatus, MessageRole
+from app.models import ConversationStatus, DocumentStatus, HandoffReason, MessageRole
 
 
 class _FromModel(BaseModel):
@@ -64,3 +65,41 @@ class ConversationDetail(BaseModel):
     customer_name: str | None
     status: ConversationStatus
     messages: list[MessageItem]
+
+
+class HumanReply(BaseModel):
+    # Criado pela tela a cada mensagem nova. Repetir o mesmo não envia duas vezes
+    id: uuid.UUID
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class QueueItem(BaseModel):
+    conversation_id: uuid.UUID
+    channel: str
+    customer_name: str | None
+    # Vazio: o atendente entrou sem o cliente pedir
+    reason: HandoffReason | None
+    # Vazio: já respondido, esperando o cliente
+    waiting_since: datetime | None
+    # A última do cliente, e não a do bot
+    last_message: str
+
+
+class BookingItem(BaseModel):
+    id: uuid.UUID
+    starts_at: datetime
+    resource: str
+    label: str
+    customer_name: str
+    channel: str
+    conversation_id: uuid.UUID | None
+
+
+class BookingList(BaseModel):
+    # O fuso do negócio: a tela mostra o horário de lá, e não o do computador
+    timezone: str
+    items: list[BookingItem]
+
+
+class BotState(BaseModel):
+    enabled: bool

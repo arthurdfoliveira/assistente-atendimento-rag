@@ -305,6 +305,206 @@
         }
       }
     },
+    "/api/conversations/{conversation_id}/messages": {
+      "post": {
+        "tags": [
+          "painel: conversas"
+        ],
+        "summary": "Send Message",
+        "description": "Responde ao cliente, pelo canal dele, e assume a conversa.",
+        "operationId": "send_message",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HumanReply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/conversations/{conversation_id}/finish": {
+      "post": {
+        "tags": [
+          "painel: conversas"
+        ],
+        "summary": "Finish Attendance",
+        "description": "Encerra o atendimento e devolve a conversa ao bot.",
+        "operationId": "finish_attendance",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attendance": {
+      "get": {
+        "tags": [
+          "painel: atendimento"
+        ],
+        "summary": "List Attendance",
+        "description": "As conversas com atendente. Primeiro quem espera resposta, e há mais tempo.",
+        "operationId": "list_attendance",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QueueItem"
+                  },
+                  "type": "array",
+                  "title": "Response List Attendance"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookings": {
+      "get": {
+        "tags": [
+          "painel: agendamentos"
+        ],
+        "summary": "List Bookings",
+        "description": "As reservas confirmadas de hoje em diante, no fuso do negócio.",
+        "operationId": "list_bookings",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bot": {
+      "get": {
+        "tags": [
+          "painel: bot"
+        ],
+        "summary": "Get Bot",
+        "operationId": "get_bot",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotState"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "painel: bot"
+        ],
+        "summary": "Set Bot",
+        "description": "Liga ou desliga o bot. Vale a partir da próxima mensagem.",
+        "operationId": "set_bot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotState"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -344,6 +544,93 @@
           "file"
         ],
         "title": "Body_upload_document"
+      },
+      "BookingItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "resource": {
+            "type": "string",
+            "title": "Resource"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "starts_at",
+          "resource",
+          "label",
+          "customer_name",
+          "channel",
+          "conversation_id"
+        ],
+        "title": "BookingItem"
+      },
+      "BookingList": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BookingItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "items"
+        ],
+        "title": "BookingList"
+      },
+      "BotState": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "BotState"
       },
       "ConversationDetail": {
         "properties": {
@@ -565,6 +852,15 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HandoffReason": {
+        "type": "string",
+        "enum": [
+          "requested",
+          "upset",
+          "unanswered"
+        ],
+        "title": "HandoffReason"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -582,6 +878,27 @@
           "env"
         ],
         "title": "HealthResponse"
+      },
+      "HumanReply": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "HumanReply"
       },
       "LoginRequest": {
         "properties": {
@@ -654,6 +971,66 @@
           "human"
         ],
         "title": "MessageRole"
+      },
+      "QueueItem": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Conversation Id"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandoffReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Since"
+          },
+          "last_message": {
+            "type": "string",
+            "title": "Last Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "channel",
+          "customer_name",
+          "reason",
+          "waiting_since",
+          "last_message"
+        ],
+        "title": "QueueItem"
       },
       "ValidationError": {
         "properties": {

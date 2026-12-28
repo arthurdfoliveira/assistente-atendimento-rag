@@ -6,12 +6,25 @@ from fastapi import status as http
 
 from app.models import ConversationStatus
 from app.repositories import conversations
-from app.routers.deps import SessionsDep, UserDep
-from app.schemas.panel import ConversationDetail, ConversationItem, ConversationPage, MessageItem
+from app.routers.deps import ChannelsDep, SessionsDep, UserDep
+from app.schemas.panel import (
+    ConversationDetail,
+    ConversationItem,
+    ConversationPage,
+    HumanReply,
+    MessageItem,
+)
+from app.services.attendance import Attendance, AttendanceError
 
 router = APIRouter(prefix="/api/conversations", tags=["painel: conversas"])
 
 PAGE_SIZE = 30
+
+HTTP_ERRORS = {
+    "not_found": http.HTTP_404_NOT_FOUND,
+    "conflict": http.HTTP_409_CONFLICT,
+    "undelivered": http.HTTP_502_BAD_GATEWAY,
+}
 
 
 @router.get("")
@@ -56,3 +69,32 @@ async def get_conversation(
         status=conversation.status,
         messages=[MessageItem.model_validate(message) for message in messages],
     )
+
+
+@router.post("/{conversation_id}/messages", status_code=http.HTTP_201_CREATED)
+async def send_message(
+    conversation_id: uuid.UUID,
+    reply: HumanReply,
+    user: UserDep,
+    sessions: SessionsDep,
+    channels: ChannelsDep,
+) -> MessageItem:
+    """Responde ao cliente, pelo canal dele, e assume a conversa."""
+    try:
+        message = await Attendance(sessions, channels).reply(
+            user.tenant_id, conversation_id, reply.id, reply.text
+        )
+    except AttendanceError as error:
+        raise HTTPException(HTTP_ERRORS[error.kind], error.message) from None
+    return MessageItem.model_validate(message)
+
+
+@router.post("/{conversation_id}/finish", status_code=http.HTTP_204_NO_CONTENT)
+async def finish_attendance(
+    conversation_id: uuid.UUID, user: UserDep, sessions: SessionsDep, channels: ChannelsDep
+) -> None:
+    """Encerra o atendimento e devolve a conversa ao bot."""
+    try:
+        await Attendance(sessions, channels).finish(user.tenant_id, conversation_id)
+    except AttendanceError as error:
+        raise HTTPException(HTTP_ERRORS[error.kind], error.message) from None

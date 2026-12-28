@@ -10,6 +10,10 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ConfigDict
 
 
+class ChannelError(Exception):
+    """O canal não entregou a mensagem. O texto nunca contém segredos."""
+
+
 class IncomingMessage(BaseModel):
     """Mensagem recebida, já no formato neutro."""
 
@@ -45,5 +49,5 @@ class Channel(Protocol):
         ...
 
     async def send_text(self, chat_id: str, text: str) -> None:
-        """Envia uma mensagem de texto para o chat."""
+        """Envia uma mensagem de texto para o chat. Levanta ChannelError se falhar."""
         ...

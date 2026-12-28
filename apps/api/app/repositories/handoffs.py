@@ -1,10 +1,20 @@
 import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
 
-from sqlalchemy import func, text, update
+from sqlalchemy import and_, case, func, or_, select, text, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Conversation, ConversationStatus, Handoff, HandoffReason
+from app.models import (
+    Conversation,
+    ConversationStatus,
+    Handoff,
+    HandoffReason,
+    Message,
+    MessageRole,
+)
 
 
 async def start(session: AsyncSession, conversation: Conversation, reason: HandoffReason) -> None:
@@ -31,3 +41,64 @@ async def _resolve(session: AsyncSession, conversation_id: uuid.UUID) -> None:
         .where(Handoff.conversation_id == conversation_id, Handoff.resolved_at.is_(None))
         .values(resolved_at=func.now())
     )
+
+
+# --- painel ---
+
+QUEUE_LIMIT = 200
+
+
+@dataclass(frozen=True)
+class QueueRow:
+    conversation: Conversation
+    # Vazio quando o atendente entrou sem o cliente pedir
+    reason: HandoffReason | None
+    # Desde quando o cliente espera. Vazio: a última palavra foi do atendente
+    waiting_since: datetime | None
+    # Do cliente: o aviso do bot de que chamou alguém não diz nada a quem atende
+    last_message: str
+
+
+async def queue(session: AsyncSession, tenant_id: uuid.UUID) -> Sequence[QueueRow]:
+    """As conversas com atendente: quem espera primeiro, e há mais tempo no topo."""
+    of_conversation = Message.conversation_id == Conversation.id
+    answered = (
+        select(func.max(Message.created_at).label("at"))
+        .where(of_conversation, Message.role == MessageRole.HUMAN)
+        .lateral("answered")
+    )
+    # A primeira mensagem do cliente que ficou sem resposta, e não a última: quem escreve
+    # três vezes não pode ir para o fim da fila
+    asked = (
+        select(func.min(Message.created_at).label("at"))
+        .where(
+            of_conversation,
+            Message.role == MessageRole.CUSTOMER,
+            Message.created_at > answered.c.at,
+        )
+        .lateral("asked")
+    )
+    last = (
+        select(Message.content)
+        .where(of_conversation, Message.role == MessageRole.CUSTOMER)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+        .lateral("last")
+    )
+    # Uma resposta de um atendimento anterior não conta para o pedido novo
+    not_answered = or_(answered.c.at.is_(None), Handoff.created_at > answered.c.at)
+    waiting_since = case((not_answered, Handoff.created_at), else_=asked.c.at)
+    query = (
+        select(Conversation, Handoff.reason, waiting_since, last.c.content)
+        .outerjoin(
+            Handoff,
+            and_(Handoff.conversation_id == Conversation.id, Handoff.resolved_at.is_(None)),
+        )
+        .join(answered, true())
+        .join(asked, true())
+        .join(last, true())
+        .where(Conversation.tenant_id == tenant_id, Conversation.status == ConversationStatus.HUMAN)
+        .order_by(waiting_since.asc().nulls_last(), Conversation.id)
+        .limit(QUEUE_LIMIT)
+    )
+    return [QueueRow(*row) for row in (await session.execute(query)).all()]

@@ -147,6 +147,28 @@ async def upcoming_bookings(
     return [(row[0], row[1], row[2]) for row in (await session.execute(query)).all()]
 
 
+MAX_LISTED = 500
+
+
+async def bookings_from(
+    session: AsyncSession, tenant_id: uuid.UUID, start: datetime
+) -> Sequence[tuple[Booking, Slot, Resource]]:
+    """As reservas confirmadas de todos os clientes, da mais próxima para a mais distante."""
+    query = (
+        select(Booking, Slot, Resource)
+        .join(Slot, Slot.id == Booking.slot_id)
+        .join(Resource, Resource.id == Slot.resource_id)
+        .where(
+            Booking.tenant_id == tenant_id,
+            Booking.status == BookingStatus.CONFIRMED,
+            Slot.starts_at >= start,
+        )
+        .order_by(Slot.starts_at, Resource.name, Booking.created_at)
+        .limit(MAX_LISTED)
+    )
+    return [(row[0], row[1], row[2]) for row in (await session.execute(query)).all()]
+
+
 def _owned_by(customer: CustomerKey) -> tuple[ColumnElement[bool], ...]:
     return (
         Booking.tenant_id == customer.tenant_id,
