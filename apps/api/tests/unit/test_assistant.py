@@ -617,3 +617,25 @@ async def test_documento_do_cliente_pode_ser_citado() -> None:
     reply = await ask(FakeLLM(SEARCH, draft("answer", "Traga um documento com foto.", 1)))
 
     assert reply.text.startswith("Traga um documento")
+
+
+async def test_palavra_interna_repetida_nao_derruba_a_resposta() -> None:
+    reply = await ask(FakeLLM(SEARCH, draft("not_found", "Não achei isso nos documentos.")))
+
+    assert reply.text == "Não achei isso nos documentos."
+
+
+async def test_conversa_nao_pode_negar_algo_do_negocio() -> None:
+    llm = FakeLLM(SEARCH, draft("chat", "Não vendemos pomada."), draft("not_found", "Não achei."))
+
+    assert (await ask(llm, "vendem pomada?")).text == "Não achei."
+
+
+async def test_porcentagem_sai_sem_espaco() -> None:
+    async def fees(query: str) -> Sequence[SearchHit]:
+        return [SearchHit("A multa é de 10%.", "Multa", "multa.md")]
+
+    llm = FakeLLM(SEARCH, draft("answer", "A multa é de 10 %.", 1))
+    reply = await Assistant(llm.model).reply("tem multa?", (), BUSINESS, fees, FakeAgenda(), NOW)
+
+    assert reply.text.startswith("A multa é de 10%.")
