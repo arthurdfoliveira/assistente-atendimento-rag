@@ -322,7 +322,9 @@ rodada completa** depois das correções: a cota do dia acabou.
 ### Pendências
 
 - [ ] **Próxima: sessão 9 (Dia 9),** painel: login, upload e lista de conversas.
-- [ ] Rodar `make evals` completo com a cota renovada.
+- [x] Rodada completa em 2026-12-28: 53 de 61, com 5 sem modelo disponível e 1 falso
+      erro da correção. Os 2 erros reais foram corrigidos (negar vaga sem consultar a
+      agenda e recitar regras em vez de oferecer horários).
 - [x] Repasse testado pelo Arthur em 2026-12-24.
 
 ---
