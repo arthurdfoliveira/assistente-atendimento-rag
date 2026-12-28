@@ -79,6 +79,9 @@ modelos da cadeia precisam fazer tool-calling bem, o que os evals verificam.
 - **O plano gratuito fica sobrecarregado** (erros 503 e 429) por alguns segundos.
   Por isso, um modelo que falha é pulado por 60 s (`RestingModel`), e o agente
   tenta de novo uma vez antes da mensagem fixa.
+  Se todos falharem, quem descansa por lentidão ou sobrecarga é acordado depois de
+  5 s (`LastResort`); quem ficou sem cota (429) não. Antes disso, em 28/12, o bot
+  desistiu de um agendamento sem consultar o Gemini, que só estava em descanso.
 - **O código confere a resposta** (`app/agent/grounding.py`), em vez de confiar só
   nas instruções: informação do negócio exige fonte que veio da busca, e todo preço,
   horário, prazo ou porcentagem precisa aparecer no trecho citado. Se o modelo
