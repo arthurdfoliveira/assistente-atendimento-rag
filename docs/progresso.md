@@ -363,11 +363,35 @@ rodada completa** depois das correções: a cota do dia acabou.
 
 ### Pendências
 
-- [ ] **Próxima: sessão 10 (Dia 10),** painel: agendamentos, fila de atendimento,
-      resposta manual e botão de desligar o bot.
-- [ ] Arthur criar o próprio usuário com `make usuario`.
+- [x] Arthur criar o próprio usuário com `make usuario`.
 - [ ] Se o worker cair no meio de um documento no modo de produção, ele fica
       "processando". Dá para apagar e enviar de novo.
+
+---
+
+## Sessão 10 (Dia 10): 2026-12-28 (concluída)
+
+### Feito
+
+- **Atendimento:** fila com motivo e tempo de espera, e contagem no menu.
+- **Resposta manual** pelo canal do cliente, e "Encerrar", que devolve a conversa ao bot.
+- **Agendamentos** por dia, no fuso do negócio.
+- **Liga/desliga do bot,** com aviso em todas as telas.
+- **Conferido no navegador** com um negócio de teste, em tela cheia e em 390 px.
+
+### Decisões e aprendizados
+
+- **A fila conta a espera desde a primeira mensagem sem resposta:** quem escreve três
+  vezes não vai para o fim.
+- **Uma resposta antiga não conta para um pedido novo** da mesma conversa.
+- **Atendimento sem migration:** "respondida" e "esperando" são calculados das mensagens.
+
+### Pendências
+
+- [ ] **Próxima: sessão 11 (Dia 11),** adaptador do WhatsApp (número de teste) e canal
+      de chat web.
+- [ ] Arthur testar no Telegram: pedir atendente, responder pelo painel e encerrar.
+- [ ] Rodar `make evals` completo: não roda desde as correções de 28/12.
 
 ---
 
@@ -496,8 +520,8 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 10 do docs/plano.md:
-painel com agendamentos, atendimento e resposta manual. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 11 do docs/plano.md:
+adaptador do WhatsApp e canal de chat web. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

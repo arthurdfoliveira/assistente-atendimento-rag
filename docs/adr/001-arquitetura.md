@@ -279,6 +279,19 @@ gatilhos entram nos evals.
   estrago: ele não escolhe o cliente, o negócio nem o texto das ações.
 - **Limite conhecido:** uma afirmação falsa sem número nem vantagem ainda passa.
 
+**Revisão na sessão 10 (2026-12-28):**
+
+- **Responder pelo painel assume a conversa,** mesmo sem pedido do cliente.
+- **Atendente e bot disputam a mesma trava da conversa.** O painel desiste depois de
+  3 s e pede para tentar de novo, porque o LLM pode segurá-la por dezenas de segundos.
+- **A resposta é enviada pela própria API, sem fila:** o atendente precisa saber na hora
+  se a mensagem chegou. Só é gravada se o canal aceitar.
+- **Cada envio tem uma chave criada pela tela,** guardada em `external_id`: repetir não
+  manda duas vezes.
+- **Encerrar funciona mesmo se o aviso não for entregue.** Senão, quem bloqueasse o bot
+  ficaria na fila para sempre.
+- **Bot desligado avisa uma vez** e mantém o comando "atendente".
+
 ### 8. Web: um app Vite com rotas públicas e protegidas
 
 **Decisão:**
