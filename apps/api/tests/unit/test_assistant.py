@@ -418,6 +418,36 @@ def test_alternativas_incluem_o_mesmo_dia_da_semana() -> None:
     assert days == [5, 6, 7, 8, 9, 14]
 
 
+@pytest.mark.parametrize(
+    ("day", "today", "expected"),
+    [
+        (date(2026, 1, 2), date(2026, 12, 28), date(2027, 1, 2)),
+        (date(2021, 1, 11), date(2026, 12, 28), date(2027, 1, 11)),
+        (date(2026, 12, 27), date(2026, 12, 28), date(2026, 12, 27)),
+        (date(2027, 1, 2), date(2026, 12, 28), date(2027, 1, 2)),
+        (date(2026, 12, 30), date(2027, 1, 4), date(2026, 12, 30)),
+        (date(2024, 2, 29), date(2027, 2, 20), date(2027, 3, 1)),
+    ],
+    ids=["virada", "ano antigo", "ontem", "certo", "ano passado", "29 de fevereiro"],
+)
+def test_ano_errado_e_corrigido(day: date, today: date, expected: date) -> None:
+    assert assistant._fix_year(day, today) == expected
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [("2026-01-05", "2026-01-05"), ("2027-01-05", "2026-12-31")],
+    ids=["ano errado", "período invertido"],
+)
+async def test_procura_na_data_certa_mesmo_se_o_modelo_errar(start: str, end: str) -> None:
+    wrong = call("find_slots", names=["João"], start=start, end=end)
+    agenda = FakeAgenda()
+    llm = FakeLLM(wrong, call("propose_booking", slot=1, customer_name="Ana"))
+
+    assert (await ask(llm, "Ana, dia 5", agenda=agenda)).outcome == "proposed"
+    assert agenda.calls[0] == ("open_slots", ["João"], date(2027, 1, 5), date(2027, 1, 5))
+
+
 async def test_dia_da_semana_e_filtrado_pelo_codigo() -> None:
     # Os horários falsos são de uma terça-feira, fora do período pedido
     args = {"names": ["João"], "start": "2027-01-04", "end": "2027-01-04"}

@@ -294,6 +294,9 @@ async def find_slots(
             até o fim da agenda.
     """
     deps = ctx.deps
+    today = deps.now.date()
+    start = _fix_year(start, today)
+    end = max(start, _fix_year(end, today))
     known = [name for name, _, _ in deps.resources]
     if unknown := set(names) - set(known):
         return f"Não existe: {', '.join(sorted(unknown))}. Os nomes são: {', '.join(known)}."
@@ -433,6 +436,20 @@ def check_grounding(ctx: RunContext[Deps], draft: Output) -> Output:
             f"Falar em {', '.join(benefits)} é informação do negócio: use answer e cite o trecho.",
         )
     return draft
+
+
+def _fix_year(day: date, today: date) -> date:
+    """Troca o ano de uma data passada pelo que a deixa mais perto de hoje.
+
+    O cliente diz "dia 2" sem o ano, e o modelo erra o ano na virada: em dezembro, procura
+    no janeiro que já passou e conclui que não há vaga.
+    """
+    if day >= today:
+        return day
+    years = range(today.year - 1, today.year + 2)
+    # Somar dias ao dia 1 evita o erro de 29/02 em ano comum: vira 01/03
+    options = [date(year, day.month, 1) + timedelta(days=day.day - 1) for year in years]
+    return min(options, key=lambda option: abs(option - today))
 
 
 def _weekdays_between(start: date, end: date) -> set[int]:
