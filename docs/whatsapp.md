@@ -35,7 +35,8 @@ cliente, e eles recebem o seu número e as mensagens do teste.
    make whatsapp-sandbox URL=https://SUA-URL.trycloudflare.com
    ```
 
-6. Espere uns minutos se o túnel for novo e mande uma pergunta para o mesmo número.
+6. O comando espera o túnel ficar no ar, o que pode levar minutos. Quando aparecer
+   `Pode mandar a mensagem`, mande uma pergunta para o mesmo número.
 
 **Cada resposta do bot gasta um dos 25 envios, que não se renovam.** Confira o texto das
 respostas antes, no chat do navegador. A URL do túnel muda quando ele reinicia, e aí o

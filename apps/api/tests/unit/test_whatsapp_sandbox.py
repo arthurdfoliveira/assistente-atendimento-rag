@@ -22,7 +22,7 @@ from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.main import create_app
 from app.routers.deps import get_queue
-from scripts.set_whatsapp_sandbox_webhook import register
+from scripts.set_whatsapp_sandbox_webhook import ATTEMPTS, register, wait_until_published
 
 KEY = SecretStr("CHAVE-DE-TESTE")
 PATH = "/webhooks/whatsapp/sandbox/"
@@ -204,3 +204,29 @@ def test_registro_do_endereco(status: int, error: str | None) -> None:
         assert result is not None
         assert error in result
         assert sandbox_path_secret(KEY) not in result
+
+
+@pytest.mark.parametrize(
+    ("answers", "published", "calls"),
+    [
+        ([{"Status": 3}, None, {"Answer": [{"data": "104.16.0.1"}]}], True, 3),
+        ([{"Status": 3}], False, ATTEMPTS),
+    ],
+)
+def test_espera_o_tunel_existir(
+    answers: list[dict[str, Any] | None], published: bool, calls: int
+) -> None:
+    hosts: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        answer = answers[min(len(hosts), len(answers) - 1)]
+        hosts.append(request.url.params["name"])
+        if answer is None:
+            raise httpx2.ConnectError("sem rede", request=request)
+        return httpx2.Response(200, json=answer)
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as http:
+        url = "https://exemplo.trycloudflare.com"
+        assert wait_until_published(http, url, sleep=lambda _: None) is published
+
+    assert hosts == ["exemplo.trycloudflare.com"] * calls
