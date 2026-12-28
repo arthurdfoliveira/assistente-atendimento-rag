@@ -59,7 +59,9 @@ async def startup(ctx: dict[str, Any]) -> None:
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
-    await ctx["resources"].aclose()
+    # Interrompido antes de terminar de iniciar, ainda não há o que fechar
+    if resources := ctx.get("resources"):
+        await resources.aclose()
 
 
 class WorkerSettings:

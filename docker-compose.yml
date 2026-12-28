@@ -31,8 +31,9 @@ services:
   # Tira as mensagens da fila (Redis) e responde. Mesma imagem da API, outro comando.
   worker:
     build: ./apps/api
-    # --watch reinicia o worker quando o código muda (só em dev)
-    command: arq app.worker.WorkerSettings --watch /app/app
+    # watchfiles reinicia o processo quando o código muda (só em dev). O --watch do arq
+    # não serve: ele recomeça no mesmo processo, com os módulos antigos em memória.
+    command: watchfiles --filter python "arq app.worker.WorkerSettings" /app/app
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://app:app@postgres:5432/app
