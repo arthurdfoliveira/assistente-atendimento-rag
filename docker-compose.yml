@@ -43,7 +43,9 @@ services:
       # O modelo de embedding (130 MB) é baixado uma vez só
       - embedding-cache:/app/.cache/fastembed
     healthcheck:
-      test: ["CMD", "arq", "--check", "app.worker.WorkerSettings"]
+      # Lê só o sinal de vida que o arq grava no Redis. O `arq --check` importa o app
+      # inteiro, com IA e embeddings, e passa do tempo limite.
+      test: ["CMD", "python", "-c", "import os, redis; raise SystemExit(not redis.from_url(os.environ['REDIS_URL']).exists('arq:queue:health-check'))"]
       interval: 15s
       timeout: 5s
       retries: 5
