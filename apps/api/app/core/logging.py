@@ -1,4 +1,22 @@
 import logging
+import re
+
+_SANDBOX_SECRET = re.compile(r"(/webhooks/whatsapp/sandbox/)[^/?\s]+")
+
+
+class _HideSandboxSecret(logging.Filter):
+    """O endereço do webhook de testes leva um código secreto, e o uvicorn o registraria."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                _SANDBOX_SECRET.sub(r"\1***", arg) if isinstance(arg, str) else arg
+                for arg in record.args
+            )
+        return True
+
+
+_hide_sandbox_secret = _HideSandboxSecret()
 
 
 def configure_logging() -> None:
@@ -15,3 +33,6 @@ def configure_logging() -> None:
     # Uma linha por chamada ao LLM, sem utilidade no dia a dia
     for name in ("httpx", "google_genai"):
         logging.getLogger(name).setLevel(logging.WARNING)
+
+    # Um filtro só, mesmo que a função rode de novo
+    logging.getLogger("uvicorn.access").addFilter(_hide_sandbox_secret)

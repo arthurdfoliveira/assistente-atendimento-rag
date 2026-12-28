@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str | None = None
     whatsapp_app_secret: SecretStr | None = None
     whatsapp_verify_token: SecretStr | None = None
+    # Ambiente de testes da 360dialog. Preenchida, vale no lugar das quatro acima
+    whatsapp_sandbox_key: SecretStr | None = None
 
     # Onde guardar o modelo de embedding baixado (uns 130 MB, uma vez só)
     embedding_cache_dir: str = ".cache/fastembed"
@@ -71,6 +73,7 @@ class Settings(BaseSettings):
         "whatsapp_phone_number_id",
         "whatsapp_app_secret",
         "whatsapp_verify_token",
+        "whatsapp_sandbox_key",
         "jwt_secret",
         mode="before",
     )

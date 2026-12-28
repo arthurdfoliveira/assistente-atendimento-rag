@@ -12,7 +12,7 @@ NICHO ?= academia
 export PYDANTIC_AI_NO_BANNER := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help env db dev down logs test test-unit test-integration test-web lint lint-api lint-web fmt tipos seed busca eval-busca conversa evals agendamentos atendimentos usuario migrate migration telegram-webhook
+.PHONY: help env db dev down logs test test-unit test-integration test-web lint lint-api lint-web fmt tipos seed busca eval-busca conversa evals agendamentos atendimentos usuario migrate migration telegram-webhook whatsapp-sandbox
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -107,3 +107,7 @@ usuario: migrate ## Cria ou troca a senha de um usuário do painel (uso: make us
 telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
 	@test -n "$(URL)" || (echo "Uso: make telegram-webhook URL=https://xxxx.trycloudflare.com" && exit 1)
 	cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.set_telegram_webhook "$(URL)"
+
+whatsapp-sandbox: env ## Liga o WhatsApp de testes da 360dialog (uso: make whatsapp-sandbox URL=https://...)
+	@test -n "$(URL)" || (echo "Uso: make whatsapp-sandbox URL=https://xxxx.trycloudflare.com" && exit 1)
+	cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.set_whatsapp_sandbox_webhook "$(URL)"

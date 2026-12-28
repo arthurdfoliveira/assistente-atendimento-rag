@@ -17,7 +17,7 @@ from app.agent.models import build_model
 from app.channels.base import Channel
 from app.channels.telegram import TelegramChannel
 from app.channels.web import WebChannel
-from app.channels.whatsapp import WhatsAppChannel
+from app.channels.whatsapp import WhatsAppChannel, WhatsAppSandboxChannel
 from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
 from app.queue.arq import ArqQueue
@@ -41,7 +41,11 @@ def build_channels(settings: Settings, http: httpx2.AsyncClient) -> dict[str, Ch
             webhook_secret=settings.telegram_webhook_secret,
             http=http,
         )
-    if (
+    if settings.whatsapp_sandbox_key:
+        channels[WhatsAppSandboxChannel.name] = WhatsAppSandboxChannel(
+            settings.whatsapp_sandbox_key, http
+        )
+    elif (
         settings.whatsapp_access_token
         and settings.whatsapp_phone_number_id
         and settings.whatsapp_app_secret

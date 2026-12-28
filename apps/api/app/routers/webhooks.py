@@ -6,6 +6,7 @@ processa é o worker.
 
 import json
 import logging
+from collections.abc import Mapping
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -13,7 +14,11 @@ from fastapi.responses import PlainTextResponse
 
 from app.channels.base import WebhookChannel
 from app.channels.telegram import TelegramChannel
-from app.channels.whatsapp import WhatsAppChannel
+from app.channels.whatsapp import (
+    SANDBOX_CODE_HEADER,
+    WhatsAppChannel,
+    WhatsAppSandboxChannel,
+)
 from app.queue.base import QueueUnavailableError, TaskQueue
 from app.routers.deps import QueueDep
 from app.schemas.webhooks import WebhookAck
@@ -37,7 +42,19 @@ async def telegram_webhook(request: Request, queue: QueueDep) -> WebhookAck:
 
 @router.post("/whatsapp", response_model=WebhookAck)
 async def whatsapp_webhook(request: Request, queue: QueueDep) -> WebhookAck:
-    return await _receive(request, _configured(request, WhatsAppChannel.name), queue)
+    channel = _configured(request, WhatsAppChannel.name)
+    if isinstance(channel, WhatsAppSandboxChannel):
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return await _receive(request, channel, queue)
+
+
+@router.post("/whatsapp/sandbox/{secret}", response_model=WebhookAck, include_in_schema=False)
+async def whatsapp_sandbox_webhook(request: Request, secret: str, queue: QueueDep) -> WebhookAck:
+    """O ambiente de testes não assina o que manda: o endereço leva um código secreto."""
+    channel = _configured(request, WhatsAppChannel.name)
+    if not isinstance(channel, WhatsAppSandboxChannel):
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return await _receive(request, channel, queue, {SANDBOX_CODE_HEADER: secret})
 
 
 @router.get("/whatsapp", response_class=PlainTextResponse)
@@ -54,9 +71,14 @@ async def confirm_whatsapp_webhook(
     return challenge
 
 
-async def _receive(request: Request, channel: WebhookChannel, queue: TaskQueue) -> WebhookAck:
+async def _receive(
+    request: Request,
+    channel: WebhookChannel,
+    queue: TaskQueue,
+    proof: Mapping[str, str] | None = None,
+) -> WebhookAck:
     body = await request.body()
-    if not channel.verify(request.headers, body):
+    if not channel.verify(proof or request.headers, body):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Origem inválida")
 
     # Daqui em diante a origem é confiável. Qualquer coisa que não entendemos
