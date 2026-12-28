@@ -19,7 +19,6 @@ from pydantic import SecretStr
 from app.channels.whatsapp import SANDBOX_BASE, SANDBOX_REFUSALS, sandbox_path_secret
 from app.core.config import Settings
 
-
 # Um túnel novo leva alguns minutos para existir no DNS
 DNS_URL = "https://1.1.1.1/dns-query"
 ATTEMPTS = 40
