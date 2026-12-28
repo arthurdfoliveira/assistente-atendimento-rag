@@ -68,23 +68,25 @@ class TelegramChannel:
         # resposta deixaria descobrir o segredo aos poucos (timing attack).
         return secrets.compare_digest(received.encode(), expected.encode())
 
-    def parse(self, payload: dict[str, Any]) -> IncomingMessage | None:
+    def parse(self, payload: dict[str, Any]) -> list[IncomingMessage]:
         try:
             update = TelegramUpdate.model_validate(payload)
         except ValidationError:
-            return None
+            return []
 
         message = update.message
         if message is None or message.text is None:
-            return None  # edição, sticker, foto, etc.: fora do MVP
+            return []  # edição, sticker, foto, etc.: fora do MVP
 
-        return IncomingMessage(
-            channel=self.name,
-            external_id=str(update.update_id),
-            chat_id=str(message.chat.id),
-            sender_name=message.sender.first_name if message.sender else None,
-            text=message.text,
-        )
+        return [
+            IncomingMessage(
+                channel=self.name,
+                external_id=str(update.update_id),
+                chat_id=str(message.chat.id),
+                sender_name=message.sender.first_name if message.sender else None,
+                text=message.text,
+            )
+        ]
 
     async def send_text(self, chat_id: str, text: str) -> None:
         # A URL contém o token do bot: ela nunca vai para mensagem de erro nem log.

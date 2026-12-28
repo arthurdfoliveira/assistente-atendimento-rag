@@ -26,9 +26,8 @@ def make_channel(handler: Any = None) -> TelegramChannel:
 
 
 def test_parse_mensagem_de_texto(telegram_texto: dict[str, Any]) -> None:
-    message = make_channel().parse(telegram_texto)
+    (message,) = make_channel().parse(telegram_texto)
 
-    assert message is not None
     assert message.channel == "telegram"
     assert message.external_id == "712345678"
     assert message.chat_id == "987654321"
@@ -37,16 +36,16 @@ def test_parse_mensagem_de_texto(telegram_texto: dict[str, Any]) -> None:
 
 
 def test_parse_ignora_sticker(telegram_sticker: dict[str, Any]) -> None:
-    assert make_channel().parse(telegram_sticker) is None
+    assert make_channel().parse(telegram_sticker) == []
 
 
 def test_parse_ignora_update_sem_mensagem() -> None:
     # Ex.: edited_message, callback_query: tipos que não tratamos
-    assert make_channel().parse({"update_id": 1, "edited_message": {}}) is None
+    assert make_channel().parse({"update_id": 1, "edited_message": {}}) == []
 
 
 def test_parse_ignora_payload_desconhecido() -> None:
-    assert make_channel().parse({"qualquer": "coisa"}) is None
+    assert make_channel().parse({"qualquer": "coisa"}) == []
 
 
 # --- verify ---

@@ -172,7 +172,7 @@ async def test_sem_login_nada_abre(client: TestClient, method: str, path: str) -
 
 async def test_toda_rota_do_painel_exige_login(client: TestClient) -> None:
     # Uma rota nova sem proteção faz este teste falhar, mesmo que ninguém se lembre dela
-    public = {"/api/auth/login", "/api/auth/logout"}
+    public = {"/api/auth/login", "/api/auth/logout", "/api/chat", "/api/chat/messages"}
     schema = client.get("/openapi.json").json()
 
     for path, methods in schema["paths"].items():

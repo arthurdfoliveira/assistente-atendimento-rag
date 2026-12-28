@@ -52,7 +52,7 @@ class FakeChannel:
     def verify(self, headers: Mapping[str, str], body: bytes) -> bool:
         raise NotImplementedError
 
-    def parse(self, payload: dict[str, Any]) -> IncomingMessage | None:
+    def parse(self, payload: dict[str, Any]) -> list[IncomingMessage]:
         raise NotImplementedError
 
     async def send_text(self, chat_id: str, text: str) -> None:

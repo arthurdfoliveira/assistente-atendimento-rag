@@ -25,3 +25,8 @@ def telegram_texto() -> dict[str, Any]:
 @pytest.fixture
 def telegram_sticker() -> dict[str, Any]:
     return load_fixture("telegram/sticker.json")
+
+
+@pytest.fixture
+def whatsapp_textos() -> dict[str, Any]:
+    return load_fixture("whatsapp/mensagens_texto.json")

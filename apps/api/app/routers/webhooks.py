@@ -8,11 +8,13 @@ import json
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi.responses import PlainTextResponse
 
-from app.channels.base import Channel
+from app.channels.base import WebhookChannel
 from app.channels.telegram import TelegramChannel
-from app.queue.base import QueueUnavailableError
+from app.channels.whatsapp import WhatsAppChannel
+from app.queue.base import QueueUnavailableError, TaskQueue
 from app.routers.deps import QueueDep
 from app.schemas.webhooks import WebhookAck
 
@@ -21,19 +23,38 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 
-def get_telegram_channel(request: Request) -> Channel:
-    channel: Channel | None = request.app.state.channels.get(TelegramChannel.name)
+def _configured(request: Request, name: str) -> WebhookChannel:
+    channel: WebhookChannel | None = request.app.state.channels.get(name)
     if channel is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Canal Telegram não configurado")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"Canal {name} não configurado")
     return channel
 
 
 @router.post("/telegram", response_model=WebhookAck)
-async def telegram_webhook(
+async def telegram_webhook(request: Request, queue: QueueDep) -> WebhookAck:
+    return await _receive(request, _configured(request, TelegramChannel.name), queue)
+
+
+@router.post("/whatsapp", response_model=WebhookAck)
+async def whatsapp_webhook(request: Request, queue: QueueDep) -> WebhookAck:
+    return await _receive(request, _configured(request, WhatsAppChannel.name), queue)
+
+
+@router.get("/whatsapp", response_class=PlainTextResponse)
+async def confirm_whatsapp_webhook(
     request: Request,
-    channel: Annotated[Channel, Depends(get_telegram_channel)],
-    queue: QueueDep,
-) -> WebhookAck:
+    mode: Annotated[str, Query(alias="hub.mode")] = "",
+    token: Annotated[str, Query(alias="hub.verify_token")] = "",
+    challenge: Annotated[str, Query(alias="hub.challenge", max_length=200)] = "",
+) -> str:
+    """A Meta chama uma vez, ao cadastrar o endereço, e espera o desafio de volta."""
+    channel = _configured(request, WhatsAppChannel.name)
+    if not (isinstance(channel, WhatsAppChannel) and channel.accepts_subscription(mode, token)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Token de verificação inválido")
+    return challenge
+
+
+async def _receive(request: Request, channel: WebhookChannel, queue: TaskQueue) -> WebhookAck:
     body = await request.body()
     if not channel.verify(request.headers, body):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Origem inválida")
@@ -46,16 +67,15 @@ async def telegram_webhook(
         logger.warning("webhook com corpo que não é JSON: %s", channel.name)
         return WebhookAck(status="ignored")
 
-    message = channel.parse(payload) if isinstance(payload, dict) else None
-    if message is None:
-        return WebhookAck(status="ignored")
-
-    try:
-        await queue.enqueue(message)
-    except QueueUnavailableError:
-        # Aqui o erro é de propósito: o canal guarda a mensagem e reenvia depois
-        logger.exception("fila indisponível: %s", message.key)
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Tente de novo em instantes"
-        ) from None
-    return WebhookAck(status="accepted")
+    messages = channel.parse(payload) if isinstance(payload, dict) else []
+    for message in messages:
+        try:
+            await queue.enqueue(message)
+        except QueueUnavailableError:
+            # Aqui o erro é de propósito: o canal guarda tudo e reenvia depois. As que já
+            # entraram na fila chegam repetidas, e o processamento descarta.
+            logger.exception("fila indisponível: %s", message.key)
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "Tente de novo em instantes"
+            ) from None
+    return WebhookAck(status="accepted" if messages else "ignored")

@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import func, or_, select, text, true
+from sqlalchemy import Select, func, or_, select, text, true
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,13 +29,23 @@ async def get_or_create_open(
             index_where=text("status <> 'closed'"),
         )
     )
-    query = select(Conversation).where(
+    query = _open_chat(tenant_id, incoming.channel, incoming.chat_id)
+    return (await session.scalars(query)).one()
+
+
+async def find_open(
+    session: AsyncSession, tenant_id: uuid.UUID, channel: str, chat_id: str
+) -> Conversation | None:
+    return (await session.scalars(_open_chat(tenant_id, channel, chat_id))).one_or_none()
+
+
+def _open_chat(tenant_id: uuid.UUID, channel: str, chat_id: str) -> Select[Conversation]:
+    return select(Conversation).where(
         Conversation.tenant_id == tenant_id,
-        Conversation.channel == incoming.channel,
-        Conversation.external_chat_id == incoming.chat_id,
+        Conversation.channel == channel,
+        Conversation.external_chat_id == chat_id,
         Conversation.status != ConversationStatus.CLOSED,
     )
-    return (await session.scalars(query)).one()
 
 
 async def lock(session: AsyncSession, conversation_id: uuid.UUID) -> Conversation:
@@ -230,12 +240,14 @@ async def get(
 MAX_HISTORY = 500
 
 
-async def history(session: AsyncSession, conversation_id: uuid.UUID) -> Sequence[Message]:
+async def history(
+    session: AsyncSession, conversation_id: uuid.UUID, limit: int = MAX_HISTORY
+) -> Sequence[Message]:
     """As mensagens da conversa, em ordem. Só as últimas, se for enorme."""
     query = (
         select(Message)
         .where(Message.conversation_id == conversation_id)
         .order_by(Message.created_at.desc())
-        .limit(MAX_HISTORY)
+        .limit(limit)
     )
     return (await session.scalars(query)).all()[::-1]

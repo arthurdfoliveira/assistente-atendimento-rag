@@ -16,6 +16,8 @@ from app.agent.assistant import Assistant
 from app.agent.models import build_model
 from app.channels.base import Channel
 from app.channels.telegram import TelegramChannel
+from app.channels.web import WebChannel
+from app.channels.whatsapp import WhatsAppChannel
 from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
 from app.queue.arq import ArqQueue
@@ -32,11 +34,24 @@ from app.services.messages import MessageProcessor
 
 def build_channels(settings: Settings, http: httpx2.AsyncClient) -> dict[str, Channel]:
     """Só os canais configurados. Um canal ausente aqui está desligado."""
-    channels: dict[str, Channel] = {}
+    channels: dict[str, Channel] = {WebChannel.name: WebChannel()}
     if settings.telegram_bot_token and settings.telegram_webhook_secret:
         channels[TelegramChannel.name] = TelegramChannel(
             bot_token=settings.telegram_bot_token,
             webhook_secret=settings.telegram_webhook_secret,
+            http=http,
+        )
+    if (
+        settings.whatsapp_access_token
+        and settings.whatsapp_phone_number_id
+        and settings.whatsapp_app_secret
+        and settings.whatsapp_verify_token
+    ):
+        channels[WhatsAppChannel.name] = WhatsAppChannel(
+            access_token=settings.whatsapp_access_token,
+            phone_number_id=settings.whatsapp_phone_number_id,
+            app_secret=settings.whatsapp_app_secret,
+            verify_token=settings.whatsapp_verify_token,
             http=http,
         )
     return channels

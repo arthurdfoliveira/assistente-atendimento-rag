@@ -1,0 +1,38 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "215589313241560883",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": { "display_phone_number": "15551797781", "phone_number_id": "7794189252778687" },
+            "contacts": [
+              { "profile": { "name": "Maria" }, "wa_id": "5511999990000", "user_id": "BR.13491208655302741918" }
+            ],
+            "messages": [
+              {
+                "from": "5511999990000",
+                "from_user_id": "BR.13491208655302741918",
+                "id": "wamid.UM",
+                "timestamp": "1758254144",
+                "text": { "body": "Oi" },
+                "type": "text"
+              },
+              {
+                "from": "5511999990000",
+                "from_user_id": "BR.13491208655302741918",
+                "id": "wamid.DOIS",
+                "timestamp": "1758254145",
+                "text": { "body": "Qual o horário?" },
+                "type": "text"
+              }
+            ]
+          },
+          "field": "messages"
+        }
+      ]
+    }
+  ]
+}

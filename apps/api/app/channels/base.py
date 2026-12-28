@@ -34,7 +34,17 @@ class IncomingMessage(BaseModel):
 
 
 class Channel(Protocol):
+    """Por onde a resposta chega ao cliente."""
+
     name: str
+
+    async def send_text(self, chat_id: str, text: str) -> None:
+        """Envia uma mensagem de texto para o chat. Levanta ChannelError se falhar."""
+        ...
+
+
+class WebhookChannel(Channel, Protocol):
+    """Um canal de terceiros, que entrega as mensagens chamando a nossa API."""
 
     def verify(self, headers: Mapping[str, str], body: bytes) -> bool:
         """Confere se a requisição veio mesmo do canal.
@@ -44,10 +54,9 @@ class Channel(Protocol):
         """
         ...
 
-    def parse(self, payload: dict[str, Any]) -> IncomingMessage | None:
-        """Converte o payload do canal. Devolve None para o que não tratamos."""
-        ...
+    def parse(self, payload: dict[str, Any]) -> list[IncomingMessage]:
+        """Converte o payload do canal. O que não tratamos fica de fora.
 
-    async def send_text(self, chat_id: str, text: str) -> None:
-        """Envia uma mensagem de texto para o chat. Levanta ChannelError se falhar."""
+        É uma lista porque alguns canais juntam várias mensagens em um envio.
+        """
         ...

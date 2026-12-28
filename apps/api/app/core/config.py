@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr | None = None
     telegram_webhook_secret: SecretStr | None = None
 
+    # WhatsApp Cloud API. O canal só liga com as quatro preenchidas
+    whatsapp_access_token: SecretStr | None = None
+    whatsapp_phone_number_id: str | None = None
+    whatsapp_app_secret: SecretStr | None = None
+    whatsapp_verify_token: SecretStr | None = None
+
     # Onde guardar o modelo de embedding baixado (uns 130 MB, uma vez só)
     embedding_cache_dir: str = ".cache/fastembed"
 
@@ -58,7 +64,16 @@ class Settings(BaseSettings):
             return DEFAULT_LLM_MODELS
         return value
 
-    @field_validator("telegram_bot_token", "telegram_webhook_secret", "jwt_secret", mode="before")
+    @field_validator(
+        "telegram_bot_token",
+        "telegram_webhook_secret",
+        "whatsapp_access_token",
+        "whatsapp_phone_number_id",
+        "whatsapp_app_secret",
+        "whatsapp_verify_token",
+        "jwt_secret",
+        mode="before",
+    )
     @classmethod
     def empty_as_none(cls, value: object) -> object:
         # `TELEGRAM_BOT_TOKEN=` vazio no .env viraria SecretStr(""), e o canal
