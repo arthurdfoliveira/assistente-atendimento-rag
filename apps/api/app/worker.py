@@ -51,7 +51,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     resources = AsyncExitStack[bool | None]()
     http = await resources.enter_async_context(httpx2.AsyncClient(timeout=10))
     processors = await resources.enter_async_context(
-        open_processors(settings, build_channels(settings, http))
+        open_processors(settings, build_channels(settings, http), ctx["redis"])
     )
     ctx["handler"] = processors.messages.process
     ctx["document_handler"] = processors.documents.process

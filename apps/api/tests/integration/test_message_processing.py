@@ -6,11 +6,12 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import bootstrap
-from app.agent.assistant import Reply, Turn
+from app.agent.assistant import UNAVAILABLE, Reply, Turn
 from app.channels.base import IncomingMessage
 from app.channels.telegram import SECRET_HEADER
 from app.core.config import Settings
@@ -26,7 +27,14 @@ from app.models import (
 )
 from app.services.answering import Inquiry
 from app.services.handoff import BOT_OFF, WELCOME_BACK
-from app.services.messages import HISTORY_LIMIT, MAX_QUESTION_CHARS, TOO_LONG, MessageProcessor
+from app.services.messages import (
+    HISTORY_LIMIT,
+    LIMITED,
+    MAX_QUESTION_CHARS,
+    TOO_LONG,
+    MessageProcessor,
+)
+from app.services.rate_limit import RateLimitedError, RateLimiter, Scope
 
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -265,6 +273,7 @@ async def test_reenvio_nao_reabre_conversa_encerrada(
 
 async def test_webhook_ate_a_resposta_no_modo_de_producao(
     migrated_url: str,
+    redis_url: str,
     sessions: Sessions,
     channel: FakeChannel,
     responder: FakeResponder,
@@ -281,6 +290,7 @@ async def test_webhook_ate_a_resposta_no_modo_de_producao(
         app_env="test",
         queue_backend="inprocess",
         database_url=migrated_url,
+        redis_url=redis_url,
         tenant_slug="negocio-teste",
         telegram_bot_token="123456:TOKEN-DE-TESTE",
         telegram_webhook_secret="segredo-de-teste",
@@ -409,3 +419,51 @@ async def test_mensagem_enorme_nao_chega_ao_llm(
     assert channel.sent[0] == ("9", TOO_LONG)
     (inquiry,) = responder.inquiries
     assert all(len(turn.text) <= MAX_QUESTION_CHARS for turn in inquiry.history)
+
+
+class FakeLimiter(RateLimiter):
+    def __init__(self) -> None:
+        self.error: Exception | None = None
+        self.spent: list[tuple[str, str]] = []
+
+    async def spend(self, message_key: str, visitor: str, network: str | None = None) -> None:
+        self.spent.append((message_key, visitor))
+        if self.error:
+            raise self.error
+
+
+async def test_limite_avisa_uma_vez_e_depois_se_cala(
+    sessions: Sessions, channel: FakeChannel, responder: FakeResponder
+) -> None:
+    limiter = FakeLimiter()
+    processor = MessageProcessor(
+        sessions, {"telegram": channel}, "negocio-teste", responder, limiter
+    )
+    await processor.process(make_message("1", text="oi"))
+    limiter.error = RateLimitedError(Scope.BURST, 30)
+    for number in ("2", "3"):
+        await processor.process(make_message(number, text="spam"))
+    limiter.error = None
+    await processor.process(make_message("4", text="voltei"))
+
+    assert [text for _, text in channel.sent] == ["oi", LIMITED[Scope.BURST], "voltei"]
+    assert len(responder.histories) == 2
+    assert limiter.spent[0] == ("telegram:1", "telegram:9")
+    # As caladas também ficam processadas: o worker não tenta de novo
+    assert all(
+        item.processed_at for item in await saved_messages(sessions) if item.role == "customer"
+    )
+
+
+async def test_sem_contador_a_ia_nao_e_chamada(
+    sessions: Sessions, channel: FakeChannel, responder: FakeResponder
+) -> None:
+    limiter = FakeLimiter()
+    limiter.error = RedisConnectionError()
+    processor = MessageProcessor(
+        sessions, {"telegram": channel}, "negocio-teste", responder, limiter
+    )
+    await processor.process(make_message())
+
+    assert channel.sent == [("9", UNAVAILABLE)]
+    assert responder.histories == []

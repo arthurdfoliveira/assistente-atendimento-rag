@@ -12,15 +12,24 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, HTTPException, Request, Response, status
+from redis.exceptions import RedisError
 
 from app.channels.base import IncomingMessage
 from app.channels.web import WebChannel
+from app.core.config import Settings
 from app.models import ConversationStatus, Message, MessageRole
 from app.queue.base import QueueUnavailableError
 from app.repositories import conversations, tenants
-from app.routers.deps import QueueDep, SessionsDep, SettingsDep
+from app.routers.deps import LimiterDep, QueueDep, SessionsDep, SettingsDep
 from app.schemas.chat import ChatMessage, ChatQuestion, ChatState
+from app.services.rate_limit import (
+    RateLimitedError,
+    Scope,
+    client_address,
+    network_code,
+    waiting_time,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +40,15 @@ VISITOR_TTL = timedelta(days=7)
 VISIBLE_MESSAGES = 100
 # Depois disso, a resposta não vem mais: a página não pode mostrar "digitando" para sempre
 MAX_WAIT = timedelta(minutes=2)
+
+OFFLINE = "O chat está fora do ar. Tente em instantes."
+LIMITED = {
+    Scope.BURST: "Muitas mensagens em pouco tempo.",
+    Scope.DAY: "Você chegou ao limite de mensagens por dia desta demonstração.",
+    Scope.TOTAL: "A demonstração chegou ao limite de mensagens de hoje.",
+}
+# Sem JWT_SECRET, o código do IP vale até a API reiniciar
+_FALLBACK_SECRET = secrets.token_bytes(32)
 
 VisitorCookie = Annotated[str | None, Cookie(alias=VISITOR_COOKIE, max_length=100)]
 
@@ -43,9 +61,11 @@ def chat_id_of(visitor: str) -> str:
 @router.post("/messages", status_code=status.HTTP_202_ACCEPTED)
 async def ask(
     question: ChatQuestion,
+    request: Request,
     response: Response,
     queue: QueueDep,
     settings: SettingsDep,
+    limiter: LimiterDep,
     visitor: VisitorCookie = None,
 ) -> None:
     # Um código impossível de adivinhar, e não o número da conversa: é ele que dá acesso
@@ -60,12 +80,23 @@ async def ask(
         text=question.text,
     )
     try:
+        await limiter.spend(message.key, f"web:{chat_id}", _network(request, settings))
+    except RateLimitedError as error:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"{LIMITED[error.scope]} Tente de novo em {waiting_time(error.retry_after)}.",
+            headers={"Retry-After": str(error.retry_after)},
+        ) from None
+    except (RedisError, OSError):
+        # Sem o contador não há limite: melhor fechar do que deixar gastar a cota
+        logger.exception("limite de mensagens indisponível")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, OFFLINE) from None
+
+    try:
         await queue.enqueue(message)
     except QueueUnavailableError:
         logger.exception("fila indisponível: %s", message.key)
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "O chat está fora do ar. Tente em instantes."
-        ) from None
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, OFFLINE) from None
 
     response.set_cookie(
         VISITOR_COOKIE,
@@ -110,6 +141,16 @@ async def read_chat(
             for item in messages
         ],
     )
+
+
+def _network(request: Request, settings: Settings) -> str:
+    address = client_address(
+        request.client.host if request.client else "desconhecido",
+        request.headers.get("x-forwarded-for"),
+        settings.trusted_proxies,
+    )
+    secret = settings.jwt_secret
+    return network_code(address, secret.get_secret_value().encode() if secret else _FALLBACK_SECRET)
 
 
 def _public_id(message: Message) -> uuid.UUID:

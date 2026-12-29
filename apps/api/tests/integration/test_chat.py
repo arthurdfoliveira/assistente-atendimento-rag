@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from redis import Redis
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -55,8 +56,16 @@ def queue() -> FakeQueue:
 
 
 @pytest.fixture
-def client(migrated_url: str, queue: FakeQueue, tenant: Tenant) -> Iterator[TestClient]:
-    app = create_app(Settings(app_env="test", database_url=migrated_url, tenant_slug=SLUG))
+def settings(migrated_url: str, redis_url: str) -> Settings:
+    Redis.from_url(redis_url).flushdb()
+    return Settings(
+        app_env="test", database_url=migrated_url, redis_url=redis_url, tenant_slug=SLUG
+    )
+
+
+@pytest.fixture
+def client(settings: Settings, queue: FakeQueue, tenant: Tenant) -> Iterator[TestClient]:
+    app = create_app(settings)
     app.dependency_overrides[get_queue] = lambda: queue
     with TestClient(app) as test_client:
         yield test_client
@@ -206,3 +215,39 @@ async def test_fila_fora_do_ar_avisa(client: TestClient, queue: FakeQueue) -> No
 
     assert response.status_code == 503
     assert "fora do ar" in response.json()["detail"]
+
+
+async def test_passar_do_limite_avisa_quando_voltar(
+    client: TestClient, queue: FakeQueue, settings: Settings
+) -> None:
+    settings.limit_visitor_minute = 2
+    assert [ask(client, "oi").status_code for _ in range(3)] == [202, 202, 429]
+    response = ask(client, "oi")
+
+    assert 0 < int(response.headers["retry-after"]) <= 60
+    assert response.json()["detail"].startswith("Muitas mensagens em pouco tempo. Tente de novo em")
+    assert len(queue.messages) == 2
+
+
+async def test_trocar_de_cookie_nao_escapa_do_limite(
+    client: TestClient, queue: FakeQueue, settings: Settings
+) -> None:
+    settings.limit_ip_minute = 2
+    codes = []
+    for number in range(3):
+        client.cookies.clear()
+        # Inventar um IP no cabeçalho também não adianta
+        client.headers["x-forwarded-for"] = f"203.0.113.{number}"
+        codes.append(ask(client, "oi").status_code)
+
+    assert codes == [202, 202, 429]
+
+
+async def test_sem_redis_o_chat_fecha(settings: Settings, queue: FakeQueue, tenant: Tenant) -> None:
+    settings.redis_url = "redis://127.0.0.1:1/0"
+    app = create_app(settings)
+    app.dependency_overrides[get_queue] = lambda: queue
+    with TestClient(app) as client:
+        assert ask(client, "oi").status_code == 503
+
+    assert queue.messages == []

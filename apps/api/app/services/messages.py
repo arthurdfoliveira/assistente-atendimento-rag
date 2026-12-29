@@ -4,15 +4,18 @@ import logging
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.agent.assistant import Reply, Turn
+from app.agent.assistant import UNAVAILABLE, Reply, Turn
 from app.channels.base import Channel, IncomingMessage
+from app.channels.web import WebChannel
 from app.models import Conversation, ConversationStatus, HandoffReason, MessageRole, Tenant
 from app.repositories import conversations, handoffs, tenants
 from app.schemas.business import BusinessConfig
 from app.services import handoff
 from app.services.answering import Inquiry
+from app.services.rate_limit import RateLimitedError, RateLimiter, Scope
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +27,14 @@ HISTORY_LIMIT = 10
 # um jeito comum de tentar confundir o modelo.
 MAX_QUESTION_CHARS = 1000
 TOO_LONG = "Sua mensagem ficou muito longa para mim. Pode resumir em poucas frases?"
+
+LIMITED = {
+    Scope.BURST: "Você mandou muitas mensagens em pouco tempo. Espere um minuto e escreva de novo.",
+    Scope.DAY: "Você chegou ao limite de mensagens por dia desta demonstração. Volte amanhã ou"
+    ' escreva "atendente" para falar com uma pessoa.',
+    Scope.TOTAL: "A demonstração chegou ao limite de mensagens de hoje. Volte amanhã ou escreva"
+    ' "atendente" para falar com uma pessoa.',
+}
 
 Responder = Callable[[Tenant, Inquiry], Awaitable[Reply]]
 
@@ -46,11 +57,13 @@ class MessageProcessor:
         channels: Mapping[str, Channel],
         tenant_slug: str,
         respond: Responder,
+        limiter: RateLimiter | None = None,
     ) -> None:
         self._sessions = sessions
         self._channels = channels
         self._tenant_slug = tenant_slug
         self._respond = respond
+        self._limiter = limiter
 
     async def process(self, incoming: IncomingMessage) -> None:
         await self._save(incoming)
@@ -120,6 +133,9 @@ class MessageProcessor:
                 business, datetime.now(UTC), reason, bot_enabled=tenant.bot_enabled
             )
             reply = Reply(text, "action", handoff=reason)
+        elif refusal := await self._over_limit(incoming):
+            told = await conversations.last_reply(session, conversation.id) == refusal.text
+            return None if told else refusal
         else:
             previous = await conversations.recent(session, conversation.id, HISTORY_LIMIT)
             reply = await self._respond(
@@ -142,3 +158,18 @@ class MessageProcessor:
         if reply.handoff is not None:
             await handoffs.start(session, conversation, reply.handoff)
         return reply
+
+    async def _over_limit(self, incoming: IncomingMessage) -> Reply | None:
+        """O aviso de limite, ou None se a mensagem pode ir para a IA."""
+        # O chat do site já contou na entrada, onde se conhece o IP
+        if self._limiter is None or incoming.channel == WebChannel.name:
+            return None
+        try:
+            await self._limiter.spend(incoming.key, f"{incoming.channel}:{incoming.chat_id}")
+        except RateLimitedError as error:
+            logger.info("limite de mensagens: %s", error.scope)
+            return Reply(LIMITED[error.scope], "unavailable")
+        except (RedisError, OSError):
+            logger.exception("limite de mensagens indisponível")
+            return Reply(UNAVAILABLE, "unavailable")
+        return None

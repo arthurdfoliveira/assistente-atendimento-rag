@@ -13,6 +13,7 @@ from app.core.security import SESSION_COOKIE, read_session_token
 from app.models import User
 from app.queue.base import TaskQueue
 from app.repositories import users
+from app.services.rate_limit import RateLimiter
 
 
 def get_settings(request: Request) -> Settings:
@@ -45,11 +46,16 @@ def get_channels(request: Request) -> Mapping[str, Channel]:
     return channels
 
 
+def get_limiter(request: Request) -> RateLimiter:
+    return RateLimiter(get_redis(request), get_settings(request))
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 SessionsDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_sessions)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
 QueueDep = Annotated[TaskQueue, Depends(get_queue)]
 ChannelsDep = Annotated[Mapping[str, Channel], Depends(get_channels)]
+LimiterDep = Annotated[RateLimiter, Depends(get_limiter)]
 
 
 def get_jwt_secret(settings: SettingsDep) -> str:

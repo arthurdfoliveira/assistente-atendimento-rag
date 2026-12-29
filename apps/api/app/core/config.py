@@ -8,7 +8,7 @@ os testes conseguem criar o app com a configuração que quiserem.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Duas empresas, para uma sobrecarga não derrubar todos. O Gemini vem antes por ter a
@@ -58,6 +58,20 @@ class Settings(BaseSettings):
     # LLM: cadeia de modelos gratuitos, separados por vírgula (ADR 001)
     llm_models: str = DEFAULT_LLM_MODELS
 
+    # Limite de mensagens. O total protege a cota do LLM: são umas 1.200 chamadas por dia,
+    # e cada resposta usa 2 ou 3.
+    limit_visitor_minute: int = Field(default=8, ge=1)
+    limit_visitor_day: int = Field(default=40, ge=1)
+    limit_ip_minute: int = Field(default=20, ge=1)
+    limit_ip_day: int = Field(default=120, ge=1)
+    limit_total_day: int = Field(default=300, ge=1)
+    # Quantos servidores nossos ficam entre o visitante e a API. Errar para mais deixa o
+    # visitante inventar o próprio IP; para menos, todos parecem ter o mesmo.
+    trusted_proxies: int = Field(default=0, ge=0)
+
+    # Acompanhamento no Logfire. Vazio: nada é enviado
+    logfire_token: SecretStr | None = None
+
     @field_validator("llm_models", mode="before")
     @classmethod
     def empty_uses_default(cls, value: object) -> object:
@@ -75,6 +89,7 @@ class Settings(BaseSettings):
         "whatsapp_verify_token",
         "whatsapp_sandbox_key",
         "jwt_secret",
+        "logfire_token",
         mode="before",
     )
     @classmethod

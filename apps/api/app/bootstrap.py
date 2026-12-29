@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 import httpx2
 from arq import ArqRedis
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agent.assistant import Assistant
@@ -30,6 +31,7 @@ from app.services import slots
 from app.services.answering import AgentResponder
 from app.services.documents import DocumentProcessor
 from app.services.messages import MessageProcessor
+from app.services.rate_limit import RateLimiter
 
 
 def build_channels(settings: Settings, http: httpx2.AsyncClient) -> dict[str, Channel]:
@@ -82,7 +84,7 @@ class Processors:
 
 @asynccontextmanager
 async def open_processors(
-    settings: Settings, channels: dict[str, Channel]
+    settings: Settings, channels: dict[str, Channel], redis: Redis
 ) -> AsyncIterator[Processors]:
     engine = create_engine(settings.database_url)
     sessions = create_session_factory(engine)
@@ -96,6 +98,7 @@ async def open_processors(
                 channels=channels,
                 tenant_slug=settings.tenant_slug,
                 respond=build_responder(settings, sessions, embedder),
+                limiter=RateLimiter(redis, settings),
             ),
             documents=DocumentProcessor(sessions, DocumentIngestor(sessions, embedder)),
         )
@@ -113,7 +116,7 @@ async def open_queue(
         yield ArqQueue(redis)
         return
 
-    async with open_processors(settings, channels) as processors:
+    async with open_processors(settings, channels, redis) as processors:
         queue = InProcessQueue(processors.messages.process, processors.documents.process)
         try:
             yield queue
