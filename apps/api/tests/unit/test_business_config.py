@@ -5,7 +5,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.schemas.business import BusinessConfig
+from app.schemas.business import BusinessConfig, contrast
 
 VALID = """
 name: Barbearia Teste
@@ -58,3 +58,14 @@ def test_recurso_repetido_e_recusado() -> None:
 
     with pytest.raises(ValidationError, match="recurso repetido: João"):
         load(resources=[resource, resource])
+
+
+@pytest.mark.parametrize("color", ["#0f2a5c", "laranja", "#fff"])
+def test_cor_ilegivel_ou_mal_escrita_e_recusada(color: str) -> None:
+    with pytest.raises(ValidationError, match="color"):
+        load(brand={"color": color})
+
+
+def test_contraste_segue_a_conta_da_wcag() -> None:
+    assert contrast("#000000", "#ffffff") == pytest.approx(21)
+    assert load(brand={"color": "#ff5224"}).brand.greeting == "Como posso ajudar?"

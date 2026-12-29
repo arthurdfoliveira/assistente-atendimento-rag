@@ -15,6 +15,7 @@ from app.repositories.agenda import CustomerKey
 from app.schemas.business import BusinessConfig
 from app.services import slots
 from app.services.booking import ActionResult, CustomerAgenda, SlotView
+from app.services.openings import next_openings
 
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -317,3 +318,29 @@ async def test_um_negocio_nao_reserva_horario_de_outro(sessions: Sessions, clien
         session.add(other)
 
     assert (await Client(sessions, other).book(slot)).outcome == "refused"
+
+
+# --- sugestões da página ---
+
+
+async def test_proximos_horarios_um_por_recurso(sessions: Sessions, tenant: Tenant) -> None:
+    async with sessions() as session:
+        # Segunda, 8h. O corte pede 2 horas de antecedência: o das 9h já não dá
+        found = await next_openings(session, tenant, NOW)
+
+    assert [(item.resource, item.when, item.vacancies) for item in found] == [
+        ("João", "segunda-feira, 04/01, às 18h", 1),
+        ("Barba", "terça-feira, 05/01, às 19h", 3),
+    ]
+    assert found[1].message == "Quero agendar aula grátis: Barba, terça-feira, 05/01, às 19h"
+
+
+async def test_horario_lotado_nao_e_sugerido(
+    sessions: Sessions, tenant: Tenant, client: Client
+) -> None:
+    await client.book(await client.slot(day=4))
+
+    async with sessions() as session:
+        found = await next_openings(session, tenant, NOW)
+
+    assert found[0].when == "segunda-feira, 04/01, às 22h30"

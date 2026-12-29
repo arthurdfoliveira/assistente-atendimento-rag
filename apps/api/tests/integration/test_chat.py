@@ -251,3 +251,67 @@ async def test_sem_redis_o_chat_fecha(settings: Settings, queue: FakeQueue, tena
         assert ask(client, "oi").status_code == 503
 
     assert queue.messages == []
+
+
+async def test_recomecar_abre_outra_conversa_com_o_mesmo_visitante(
+    client: TestClient, queue: FakeQueue, processor: MessageProcessor, sessions: Sessions
+) -> None:
+    ask(client, "oi")
+    await processor.process(queue.messages[0])
+
+    assert client.post("/api/chat/restart").status_code == 204
+
+    assert client.get("/api/chat").json()["messages"] == []
+    ask(client, "de novo")
+    await processor.process(queue.messages[1])
+    assert texts(client.get("/api/chat").json()) == [
+        ("customer", "de novo"),
+        ("bot", "eco: de novo"),
+    ]
+    # Mesmo visitante: recomeçar não zera o limite de mensagens
+    assert queue.messages[0].chat_id == queue.messages[1].chat_id
+    async with sessions() as session:
+        assert await session.scalar(select(func.count(Conversation.id))) == 2
+
+
+async def test_recomecar_sem_conversa_nao_da_erro(client: TestClient) -> None:
+    assert client.post("/api/chat/restart").status_code == 204
+
+
+async def test_marca_padrao_e_da_configuracao(
+    client: TestClient, tenant: Tenant, sessions: Sessions
+) -> None:
+    assert client.get("/api/brand").json()["name"] == "Negócio Teste"
+    config = {
+        "description": "um negócio",
+        "tone": "Direto",
+        "timezone": "America/Sao_Paulo",
+        "human_support_hours": [{"days": ["seg"], "opens": "09:00", "closes": "18:00"}],
+        "brand": {
+            "color": "#ff5224",
+            "greeting": "Oi!",
+            "suggestions": ["Preço?"],
+            "logo": "<svg/>",
+        },
+    }
+    async with sessions.begin() as session:
+        await session.execute(update(Tenant).values(config=config))
+
+    assert client.get("/api/brand").json() == {
+        "name": "Negócio Teste",
+        "color": "#ff5224",
+        "greeting": "Oi!",
+        "suggestions": ["Preço?"],
+        "logo": "<svg/>",
+    }
+
+
+async def test_visitante_nao_recebe_as_fontes(
+    client: TestClient, queue: FakeQueue, processor: MessageProcessor, sessions: Sessions
+) -> None:
+    ask(client, "oi")
+    await processor.process(queue.messages[0])
+    async with sessions.begin() as session:
+        await session.execute(update(Message).values(sources=[{"title": "T", "content": "C"}]))
+
+    assert "sources" not in client.get("/api/chat").text

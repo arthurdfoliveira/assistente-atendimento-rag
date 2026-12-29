@@ -20,9 +20,11 @@ from app.channels.web import WebChannel
 from app.core.config import Settings
 from app.models import ConversationStatus, Message, MessageRole
 from app.queue.base import QueueUnavailableError
-from app.repositories import conversations, tenants
+from app.repositories import conversations, handoffs, tenants
+from app.repositories.conversations import ConversationBusyError
 from app.routers.deps import LimiterDep, QueueDep, SessionsDep, SettingsDep
-from app.schemas.chat import ChatMessage, ChatQuestion, ChatState
+from app.schemas.chat import ChatMessage, ChatQuestion, ChatState, OpenSlot
+from app.services.openings import next_openings
 from app.services.rate_limit import (
     RateLimitedError,
     Scope,
@@ -141,6 +143,39 @@ async def read_chat(
             for item in messages
         ],
     )
+
+
+@router.get("/slots")
+async def read_openings(sessions: SessionsDep, settings: SettingsDep) -> list[OpenSlot]:
+    """Os próximos horários com vaga. Só mostra: quem reserva é a conversa."""
+    async with sessions() as session:
+        tenant = await tenants.find(session, settings.tenant_slug)
+        return await next_openings(session, tenant, datetime.now(UTC)) if tenant else []
+
+
+@router.post("/restart", status_code=status.HTTP_204_NO_CONTENT)
+async def restart(
+    sessions: SessionsDep, settings: SettingsDep, visitor: VisitorCookie = None
+) -> None:
+    """Encerra a conversa; a próxima mensagem começa outra. O cookie fica o mesmo, para o
+    limite de mensagens não zerar."""
+    if visitor is None:
+        return
+    async with sessions.begin() as session:
+        tenant = await tenants.find(session, settings.tenant_slug)
+        if tenant is None:
+            return
+        found = await conversations.find_open(
+            session, tenant.id, WebChannel.name, chat_id_of(visitor)
+        )
+        if found is None:
+            return
+        try:
+            conversation = await conversations.lock_for_panel(session, tenant.id, found.id)
+        except ConversationBusyError:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Espere a resposta chegar.") from None
+        if conversation is not None:
+            await handoffs.close(session, conversation)
 
 
 def _network(request: Request, settings: Settings) -> str:

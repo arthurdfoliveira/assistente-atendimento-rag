@@ -34,3 +34,21 @@ class ChatState(BaseModel):
     waiting: bool
     with_human: bool
     messages: list[ChatMessage]
+
+
+class OpenSlot(BaseModel):
+    resource: str
+    # O que é: "aula experimental", "corte"
+    label: str
+    when: str
+    vacancies: int
+    # O que enviar para pedir este horário
+    message: str
+
+
+class BrandInfo(BaseModel):
+    name: str
+    color: str
+    logo: str
+    greeting: str
+    suggestions: list[str]

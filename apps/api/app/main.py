@@ -18,7 +18,18 @@ from app.core.database import create_engine, create_session_factory, migrate
 from app.core.logging import configure_logging
 from app.core.telemetry import configure_telemetry
 from app.queue.arq import create_redis
-from app.routers import attendance, auth, bookings, bot, chat, conversations, documents, webhooks
+from app.routers import (
+    attendance,
+    auth,
+    bookings,
+    bot,
+    brand,
+    chat,
+    conversations,
+    documents,
+    overview,
+    webhooks,
+)
 
 
 class HealthResponse(BaseModel):
@@ -65,7 +76,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         generate_unique_id_function=lambda route: route.name,
     )
     app.state.settings = settings
-    for module in (webhooks, chat, auth, documents, conversations, attendance, bookings, bot):
+    for module in (
+        webhooks,
+        brand,
+        chat,
+        auth,
+        overview,
+        conversations,
+        attendance,
+        bookings,
+        documents,
+        bot,
+    ):
         app.include_router(module.router)
 
     # HEAD: é o que os serviços que vigiam se o site está no ar costumam usar

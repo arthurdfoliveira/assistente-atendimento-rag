@@ -161,7 +161,7 @@ async def ask(
 async def test_responde_citando_a_fonte() -> None:
     reply = await ask(FakeLLM(SEARCH, draft("answer", "O corte custa R$ 40,00.", 1)))
 
-    assert reply.text == "O corte custa R$ 40,00.\n\nFonte: Preços"
+    assert reply.text == "O corte custa R$ 40,00."
     assert (reply.kind, reply.model) == ("answer", "falso")
     assert reply.sources == (HITS[0],)
 
@@ -220,7 +220,7 @@ async def test_fonte_e_negrito_escritos_pelo_modelo_sao_removidos() -> None:
     text = "O corte custa **R$ 40,00**.\n\nFonte: internet"
     reply = await ask(FakeLLM(SEARCH, draft("answer", text, 1, 1)))
 
-    assert reply.text == "O corte custa R$ 40,00.\n\nFonte: Preços"
+    assert reply.text == "O corte custa R$ 40,00."
 
 
 async def test_reserva_assume_quando_o_principal_falha() -> None:
@@ -545,7 +545,7 @@ async def test_vantagem_verdadeira_tambem_precisa_citar_a_fonte() -> None:
 
     reply = await Assistant(llm.model).reply("posso testar?", [], BUSINESS, free, FakeAgenda(), NOW)
 
-    assert reply.text == "Sim, a primeira barba é gratuita!\n\nFonte: Barba"
+    assert reply.text == "Sim, a primeira barba é gratuita!"
     assert "cite o trecho" in llm.complaints
 
 

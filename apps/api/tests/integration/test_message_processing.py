@@ -25,6 +25,7 @@ from app.models import (
     MessageRole,
     Tenant,
 )
+from app.rag.search import SearchHit
 from app.services.answering import Inquiry
 from app.services.handoff import BOT_OFF, WELCOME_BACK
 from app.services.messages import (
@@ -132,6 +133,21 @@ async def test_salva_a_conversa_e_responde(
     assert (question.model, reply.model) == (None, "falso")
     assert question.processed_at is not None
     assert question.conversation_id == reply.conversation_id
+
+
+async def test_fontes_ficam_no_banco_e_nao_vao_para_o_cliente(
+    channel: FakeChannel, sessions: Sessions
+) -> None:
+    async def respond(tenant: Tenant, inquiry: Inquiry) -> Reply:
+        return Reply("Custa R$ 40.", "answer", (SearchHit("Corte: R$ 40", "Preços", "p.md"),))
+
+    processor = MessageProcessor(sessions, {"telegram": channel}, "negocio-teste", respond)
+    await processor.process(make_message())
+
+    assert channel.sent == [("9", "Custa R$ 40.")]
+    question, reply = await saved_messages(sessions)
+    assert question.sources is None
+    assert reply.sources == [{"title": "Preços", "content": "Corte: R$ 40"}]
 
 
 async def test_entrega_repetida_e_respondida_uma_vez(

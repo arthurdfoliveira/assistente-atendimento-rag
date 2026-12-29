@@ -87,6 +87,48 @@ class ResourceConfig(_Config):
     schedule: list[WeeklySchedule] = Field(min_length=1)
 
 
+# Fundo das telas. A cor do negócio vira botão e destaque sobre ele
+BACKGROUND = "#0e0d0c"
+MIN_CONTRAST = 4.5
+
+
+def _readable_color(value: str) -> str:
+    if contrast(value, BACKGROUND) < MIN_CONTRAST:
+        raise ValueError("cor escura demais: não daria para ler sobre o fundo das telas")
+    return value
+
+
+def contrast(first: str, second: str) -> float:
+    """A conta da WCAG: 4,5 é o mínimo para um texto ser lido com conforto."""
+
+    def luminance(color: str) -> float:
+        channels = [int(color[start : start + 2], 16) / 255 for start in (1, 3, 5)]
+        red, green, blue = (
+            item / 12.92 if item <= 0.04045 else ((item + 0.055) / 1.055) ** 2.4
+            for item in channels
+        )
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    dark, light = sorted((luminance(first), luminance(second)))
+    return (light + 0.05) / (dark + 0.05)
+
+
+Color = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$"), AfterValidator(_readable_color)]
+
+
+class Brand(_Config):
+    """A cara do negócio no chat do site e no painel."""
+
+    color: Color = "#d6cfc7"
+    greeting: Text = "Como posso ajudar?"
+    # Perguntas prontas, para quem não sabe por onde começar
+    suggestions: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(
+        default=["Qual o horário de funcionamento?", "Quanto custa?", "Quero agendar"], max_length=4
+    )
+    # O conteúdo de logo.svg, que o seed lê da pasta do negócio
+    logo: str = Field(default="", max_length=20_000)
+
+
 class BusinessConfig(_Config):
     name: Text
     # Completa "você atende os clientes de ...": o que o negócio é
@@ -94,6 +136,7 @@ class BusinessConfig(_Config):
     tone: Text
     timezone: Timezone
     human_support_hours: list[OpeningHours] = Field(min_length=1)
+    brand: Brand = Brand()
     # Aviso extra ao passar para um atendente, por exemplo em uma demonstração
     support_notice: str = ""
     # Datas sem agendamento, como feriados

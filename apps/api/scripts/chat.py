@@ -48,6 +48,8 @@ async def main() -> None:
                 ),
             )
             print(f"\nbot> {reply.text}\n     [{reply.kind}, {reply.model or 'mensagem fixa'}]")
+            for source in reply.sources:
+                print(f"     fonte: {source.title}")
             if reply.handoff:
                 print("     No Telegram, o bot ficaria calado agora. Aqui a conversa continua.")
             history += [Turn(True, question), Turn(False, reply.text)]

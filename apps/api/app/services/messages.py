@@ -110,7 +110,10 @@ class MessageProcessor:
                     segundos=round(waited.total_seconds(), 2),
                 )
             if reply is not None:
-                conversations.add_reply(session, conversation, reply.text, reply.model)
+                sources = [{"title": hit.title, "content": hit.content} for hit in reply.sources]
+                conversations.add_reply(
+                    session, conversation, reply.text, reply.model, sources or None
+                )
 
             await conversations.mark_processed(session, message)
 

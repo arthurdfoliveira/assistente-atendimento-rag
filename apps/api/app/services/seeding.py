@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.rag.ingestion import DocumentIngestor, IngestResult
 from app.repositories import documents, resources, tenants
-from app.schemas.business import BusinessConfig
+from app.schemas.business import Brand, BusinessConfig
 from app.services import slots
 
 # Separa os documentos do seed dos enviados pelo painel, que o seed não pode apagar
@@ -39,6 +39,11 @@ async def seed(
     folder: Path,
 ) -> SeedReport:
     config = load_config(folder / "negocio.yaml")
+    if (logo := folder / "logo.svg").is_file():
+        # Pelo construtor, para conferir o tamanho
+        config.brand = Brand(
+            **config.brand.model_dump(exclude={"logo"}), logo=logo.read_text(encoding="utf-8")
+        )
     files = sorted(path for path in (folder / "docs").iterdir() if path.is_file())
 
     async with sessions.begin() as session:

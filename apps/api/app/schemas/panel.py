@@ -51,11 +51,18 @@ class ConversationPage(BaseModel):
     has_more: bool
 
 
+class Source(BaseModel):
+    title: str
+    content: str
+
+
 class MessageItem(_FromModel):
     id: uuid.UUID
     role: MessageRole
     content: str
     model: str | None
+    # De onde o bot tirou a resposta. Só o painel mostra
+    sources: list[Source] | None
     created_at: datetime
 
 
@@ -99,6 +106,19 @@ class BookingList(BaseModel):
     # O fuso do negócio: a tela mostra o horário de lá, e não o do computador
     timezone: str
     items: list[BookingItem]
+
+
+class ChannelCount(BaseModel):
+    channel: str
+    conversations: int
+
+
+class Overview(BaseModel):
+    """O dia, no fuso do negócio."""
+
+    conversations: int
+    handed_off: int
+    channels: list[ChannelCount]
 
 
 class BotState(BaseModel):

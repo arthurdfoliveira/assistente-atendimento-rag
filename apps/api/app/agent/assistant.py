@@ -604,10 +604,8 @@ class Assistant:
         sources = tuple(dict.fromkeys(deps.found[number - 1] for number in draft.sources))
         text = SOURCE_LINE.sub("", draft.text.translate(PLAIN_CHARS)).replace("**", "").strip()
         text = SPACED_PERCENT.sub("%", text)
-        if draft.kind == "answer":
-            titles = dict.fromkeys(hit.title for hit in sources)
-            text += f"\n\nFonte: {', '.join(titles)}"
-        else:
+        # As fontes vão à parte: o cliente lê uma mensagem natural, e o painel mostra de onde veio
+        if draft.kind != "answer":
             sources = ()
         return Reply(text, draft.kind, sources, model)
 

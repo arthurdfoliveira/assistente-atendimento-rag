@@ -111,6 +111,16 @@ async def test_carrega_negocio_recursos_e_documentos(workspace: Workspace) -> No
     assert resource.details["schedule"] == [{"days": ["seg"], "starts_at": ["09:00:00"]}]
 
 
+async def test_logo_da_pasta_vai_para_a_marca(workspace: Workspace) -> None:
+    (workspace.folder / "logo.svg").write_text("<svg/>", encoding="utf-8")
+
+    await workspace.load()
+
+    async with workspace.sessions() as session:
+        tenant = (await session.scalars(select(Tenant))).one()
+    assert tenant.config["brand"]["logo"] == "<svg/>"
+
+
 async def test_rodar_de_novo_nao_muda_nada_nem_recalcula(workspace: Workspace) -> None:
     await workspace.load()
     resource_id = (await workspace.resources())["João"].id

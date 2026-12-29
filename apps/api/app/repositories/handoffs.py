@@ -35,6 +35,12 @@ async def finish(session: AsyncSession, conversation: Conversation) -> None:
     await _resolve(session, conversation.id)
 
 
+async def close(session: AsyncSession, conversation: Conversation) -> None:
+    """Encerra de vez: a próxima mensagem do cliente abre outra conversa."""
+    conversation.status = ConversationStatus.CLOSED
+    await _resolve(session, conversation.id)
+
+
 async def _resolve(session: AsyncSession, conversation_id: uuid.UUID) -> None:
     await session.execute(
         update(Handoff)
@@ -44,6 +50,14 @@ async def _resolve(session: AsyncSession, conversation_id: uuid.UUID) -> None:
 
 
 # --- painel ---
+
+
+async def count_handed_off(session: AsyncSession, tenant_id: uuid.UUID, since: datetime) -> int:
+    query = select(func.count(Handoff.conversation_id.distinct())).where(
+        Handoff.tenant_id == tenant_id, Handoff.created_at >= since
+    )
+    return (await session.scalars(query)).one()
+
 
 QUEUE_LIMIT = 200
 

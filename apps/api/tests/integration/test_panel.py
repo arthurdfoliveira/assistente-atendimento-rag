@@ -172,7 +172,15 @@ async def test_sem_login_nada_abre(client: TestClient, method: str, path: str) -
 
 async def test_toda_rota_do_painel_exige_login(client: TestClient) -> None:
     # Uma rota nova sem proteção faz este teste falhar, mesmo que ninguém se lembre dela
-    public = {"/api/auth/login", "/api/auth/logout", "/api/chat", "/api/chat/messages"}
+    public = {
+        "/api/auth/login",
+        "/api/auth/logout",
+        "/api/brand",
+        "/api/chat",
+        "/api/chat/messages",
+        "/api/chat/slots",
+        "/api/chat/restart",
+    }
     schema = client.get("/openapi.json").json()
 
     for path, methods in schema["paths"].items():
@@ -715,6 +723,35 @@ async def test_sem_configuracao_a_agenda_vem_vazia(client: TestClient, tenant: T
     login(client)
 
     assert client.get("/api/bookings").json()["items"] == []
+
+
+# --- início ---
+
+
+async def test_resumo_conta_so_o_dia_e_o_proprio_negocio(
+    client: TestClient, tenant: Tenant, sessions: Sessions
+) -> None:
+    async with sessions.begin() as session:
+        await session.execute(update(Tenant).values(config=CONFIG))
+    await add_conversation(sessions, tenant, "1", "oi", "olá", "tudo bem?")
+    handed_off = await add_conversation(sessions, tenant, "2", "quero uma pessoa")
+    old = await add_conversation(sessions, tenant, "3", "de anteontem")
+    async with sessions.begin() as session:
+        two_days_ago = datetime.now(UTC) - timedelta(days=2)
+        await session.execute(
+            update(Message).where(Message.conversation_id == old).values(created_at=two_days_ago)
+        )
+        session.add(
+            Handoff(tenant_id=tenant.id, conversation_id=handed_off, reason=HandoffReason.REQUESTED)
+        )
+    await add_conversation(sessions, await add_tenant(sessions, "b"), "1", "de outro negócio")
+    login(client)
+
+    assert client.get("/api/overview").json() == {
+        "conversations": 2,
+        "handed_off": 1,
+        "channels": [{"channel": "telegram", "conversations": 2}],
+    }
 
 
 # --- liga e desliga ---

@@ -110,6 +110,28 @@
         }
       }
     },
+    "/api/brand": {
+      "get": {
+        "tags": [
+          "marca"
+        ],
+        "summary": "Read Brand",
+        "description": "A cara do negócio. Pública: o chat e a tela de login usam antes de qualquer sessão.",
+        "operationId": "read_brand",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chat/messages": {
       "post": {
         "tags": [
@@ -218,6 +240,76 @@
         }
       }
     },
+    "/api/chat/slots": {
+      "get": {
+        "tags": [
+          "chat do site"
+        ],
+        "summary": "Read Openings",
+        "description": "Os próximos horários com vaga. Só mostra: quem reserva é a conversa.",
+        "operationId": "read_openings",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpenSlot"
+                  },
+                  "type": "array",
+                  "title": "Response Read Openings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/restart": {
+      "post": {
+        "tags": [
+          "chat do site"
+        ],
+        "summary": "Restart",
+        "description": "Encerra a conversa; a próxima mensagem começa outra. O cookie fica o mesmo, para o\nlimite de mensagens não zerar.",
+        "operationId": "restart",
+        "parameters": [
+          {
+            "name": "visitor",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Visitor"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -294,99 +386,20 @@
         }
       }
     },
-    "/api/documents": {
+    "/api/overview": {
       "get": {
         "tags": [
-          "painel: documentos"
+          "painel: início"
         ],
-        "summary": "List Documents",
-        "operationId": "list_documents",
+        "summary": "Read Overview",
+        "operationId": "read_overview",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DocumentItem"
-                  },
-                  "type": "array",
-                  "title": "Response List Documents"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "painel: documentos"
-        ],
-        "summary": "Upload Document",
-        "operationId": "upload_document",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_upload_document"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentItem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/documents/{document_id}": {
-      "delete": {
-        "tags": [
-          "painel: documentos"
-        ],
-        "summary": "Delete Document",
-        "operationId": "delete_document",
-        "parameters": [
-          {
-            "name": "document_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Document Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/Overview"
                 }
               }
             }
@@ -636,6 +649,106 @@
         }
       }
     },
+    "/api/documents": {
+      "get": {
+        "tags": [
+          "painel: documentos"
+        ],
+        "summary": "List Documents",
+        "operationId": "list_documents",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentItem"
+                  },
+                  "type": "array",
+                  "title": "Response List Documents"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "painel: documentos"
+        ],
+        "summary": "Upload Document",
+        "operationId": "upload_document",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/{document_id}": {
+      "delete": {
+        "tags": [
+          "painel: documentos"
+        ],
+        "summary": "Delete Document",
+        "operationId": "delete_document",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/bot": {
       "get": {
         "tags": [
@@ -823,6 +936,60 @@
           "enabled"
         ],
         "title": "BotState"
+      },
+      "BrandInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "logo": {
+            "type": "string",
+            "title": "Logo"
+          },
+          "greeting": {
+            "type": "string",
+            "title": "Greeting"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "color",
+          "logo",
+          "greeting",
+          "suggestions"
+        ],
+        "title": "BrandInfo"
+      },
+      "ChannelCount": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "conversations": {
+            "type": "integer",
+            "title": "Conversations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "conversations"
+        ],
+        "title": "ChannelCount"
       },
       "ChatMessage": {
         "properties": {
@@ -1220,6 +1387,20 @@
             ],
             "title": "Model"
           },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Source"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -1232,6 +1413,7 @@
           "role",
           "content",
           "model",
+          "sources",
           "created_at"
         ],
         "title": "MessageItem"
@@ -1244,6 +1426,66 @@
           "human"
         ],
         "title": "MessageRole"
+      },
+      "OpenSlot": {
+        "properties": {
+          "resource": {
+            "type": "string",
+            "title": "Resource"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "when": {
+            "type": "string",
+            "title": "When"
+          },
+          "vacancies": {
+            "type": "integer",
+            "title": "Vacancies"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource",
+          "label",
+          "when",
+          "vacancies",
+          "message"
+        ],
+        "title": "OpenSlot"
+      },
+      "Overview": {
+        "properties": {
+          "conversations": {
+            "type": "integer",
+            "title": "Conversations"
+          },
+          "handed_off": {
+            "type": "integer",
+            "title": "Handed Off"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelCount"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversations",
+          "handed_off",
+          "channels"
+        ],
+        "title": "Overview",
+        "description": "O dia, no fuso do negócio."
       },
       "QueueItem": {
         "properties": {
@@ -1304,6 +1546,24 @@
           "last_message"
         ],
         "title": "QueueItem"
+      },
+      "Source": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "content"
+        ],
+        "title": "Source"
       },
       "ValidationError": {
         "properties": {

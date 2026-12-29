@@ -161,7 +161,11 @@ async def last_reply(session: AsyncSession, conversation_id: uuid.UUID) -> str |
 
 
 def add_reply(
-    session: AsyncSession, conversation: Conversation, content: str, model: str | None
+    session: AsyncSession,
+    conversation: Conversation,
+    content: str,
+    model: str | None,
+    sources: list[dict[str, str]] | None = None,
 ) -> None:
     session.add(
         Message(
@@ -171,6 +175,7 @@ def add_reply(
             role=MessageRole.BOT,
             content=content,
             model=model,
+            sources=sources,
         )
     )
 
@@ -197,6 +202,22 @@ async def mark_processed(session: AsyncSession, message: Message) -> None:
 
 
 # --- painel ---
+
+
+async def count_active(
+    session: AsyncSession, tenant_id: uuid.UUID, since: datetime
+) -> dict[str, int]:
+    """Quantas conversas tiveram mensagem de cliente, em cada canal."""
+    query = (
+        select(Message.channel, func.count(Message.conversation_id.distinct()))
+        .where(
+            Message.tenant_id == tenant_id,
+            Message.role == MessageRole.CUSTOMER,
+            Message.created_at >= since,
+        )
+        .group_by(Message.channel)
+    )
+    return {channel: count for channel, count in (await session.execute(query)).all()}
 
 
 async def list_page(

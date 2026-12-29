@@ -1,7 +1,8 @@
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime
 
 from fastapi import APIRouter
 
+from app.core.moments import start_of_day
 from app.models import Tenant
 from app.repositories import agenda
 from app.routers.deps import SessionsDep, UserDep
@@ -19,9 +20,8 @@ async def list_bookings(user: UserDep, sessions: SessionsDep) -> BookingList:
         if not tenant.config:
             return BookingList(timezone="UTC", items=[])  # sem configuração não há agenda
         business = BusinessConfig.from_tenant(tenant.name, tenant.config)
-        today = datetime.now(UTC).astimezone(business.zone).date()
         # Desde a meia-noite: quem reservou para hoje cedo ainda interessa
-        start = datetime.combine(today, time.min, tzinfo=business.zone)
+        start = start_of_day(datetime.now(UTC).astimezone(business.zone))
         rows = await agenda.bookings_from(session, user.tenant_id, start)
     labels = {item.key: item.booking_label for item in business.resource_types}
     return BookingList(

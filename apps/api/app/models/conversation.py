@@ -3,6 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CreatedAtMixin, IdMixin, TenantMixin, text_enum
@@ -62,6 +63,9 @@ class Message(IdMixin, TenantMixin, Base):
     content: Mapped[str] = mapped_column(Text)
     # Qual LLM da cadeia respondeu (ADR 001, decisão 1)
     model: Mapped[str | None] = mapped_column(String(100))
+    # Os trechos que embasaram a resposta do bot, para o atendente conferir. É uma cópia: o
+    # documento pode mudar depois. Cada item tem title e content
+    sources: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB(none_as_null=True))
     # Só para mensagens do cliente: quando o bot terminou de tratá-la. Vazio quer
     # dizer que o worker caiu no meio, e uma nova tentativa ainda deve responder.
     processed_at: Mapped[datetime | None]
