@@ -8,6 +8,16 @@ description: uma academia de bairro
 tone: Simpático, direto e informal, sem gírias. Trata o cliente por "você" e usa no máximo um emoji por mensagem.
 timezone: America/Sao_Paulo
 
+# A cara do negócio no chat do site e no painel. O desenho fica em logo.svg, nesta pasta.
+# A cor aparece sobre fundo preto: uma escura demais é recusada.
+brand:
+  color: "#ff5224"
+  greeting: "Bora treinar?"
+  suggestions:
+    - Qual o horário de sábado?
+    - Quanto custa o plano mensal?
+    - Quero marcar uma aula experimental
+
 # Quando há uma pessoa para assumir a conversa
 human_support_hours:
   - days: [seg, ter, qua, qui, sex]
