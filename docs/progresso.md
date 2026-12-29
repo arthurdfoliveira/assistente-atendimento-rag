@@ -509,7 +509,8 @@ números não pega isso.
 
 ### Pendências
 
-- [ ] Arthur criar a conta no Logfire e testar as consultas do guia.
+- [x] Arthur ligar o Logfire: os dados do chat chegaram, em 29/12.
+- [ ] Testar as consultas SQL do guia na conta real.
 - [ ] Conferir `TRUSTED_PROXIES` no deploy: errado, todos teriam o mesmo IP.
 - [ ] Reduzir frases inventadas sem número (sessão 12).
 - [ ] **Próxima: sessão 14 (Dia 14)** do plano: deploy. Antes, resolver a memória do worker

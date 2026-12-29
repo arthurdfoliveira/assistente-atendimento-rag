@@ -12,9 +12,11 @@ Vão só as etapas, os números e o id interno da conversa. O teste `test_teleme
 ## Ligar
 
 1. Crie a conta em <https://logfire.pydantic.dev> e um projeto, por exemplo `atendimento`.
-2. No projeto, abra as configurações e crie um **write token**. Ele só permite enviar dados.
-3. No `.env`, preencha `LOGFIRE_TOKEN=` com o token, sem aspas. Nunca o cole em outro lugar.
-4. Pare o `make dev` com Ctrl+C e rode de novo.
+2. No guia inicial, escolha **Observe Applications and Agents**, **Set it up myself** e
+   **Python**. Não rode os comandos da tela: o código já está pronto. Abra a linha
+   "Deploying to production or running in CI?" e copie só a chave, sem o `export`.
+3. No `.env`, preencha `LOGFIRE_TOKEN=` com a chave, sem aspas. Nunca a cole em outro lugar.
+4. Rode `docker compose up -d`, que recria os serviços com a chave nova.
 5. Mande uma mensagem ao bot e abra a tela **Live** do projeto.
 
 ## O que olhar
