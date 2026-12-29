@@ -15,6 +15,7 @@ from app.bootstrap import build_channels, open_queue
 from app.core.config import Settings, get_settings
 from app.core.database import create_engine, create_session_factory
 from app.core.logging import configure_logging
+from app.core.telemetry import configure_telemetry
 from app.queue.arq import create_redis
 from app.routers import attendance, auth, bookings, bot, chat, conversations, documents, webhooks
 
@@ -48,6 +49,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
     settings = settings or get_settings()
+    configure_telemetry(settings, "api")
 
     in_production = settings.app_env == "production"
     app = FastAPI(

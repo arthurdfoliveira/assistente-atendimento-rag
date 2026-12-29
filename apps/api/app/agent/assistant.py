@@ -27,10 +27,12 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models import Model
 from pydantic_ai.tools import ToolDefinition
+from pydantic_ai.usage import RunUsage
 
 from app.agent.grounding import find_benefits, unsupported_benefits, unsupported_figures
 from app.agent.prompt import build_instructions, describe_moment, leaks_instructions
 from app.core.moments import WEEKDAYS, weekday_name
+from app.core.telemetry import describe, mark
 from app.core.text import normalize
 from app.models import HandoffReason, ProposalAction
 from app.rag.search import SearchHit
@@ -516,6 +518,7 @@ def _already_proposed() -> ModelRetry:
 def _redo(reason: str, instruction: str) -> ModelRetry:
     # Só a categoria vai para o log: o texto pode repetir o que o cliente escreveu
     logger.info("resposta refeita: %s", reason)
+    mark(f"resposta refeita: {reason}")
     return ModelRetry(instruction)
 
 
@@ -533,11 +536,19 @@ class Assistant:
         now: datetime | None = None,
     ) -> Reply:
         """Nunca levanta erro do LLM: na dúvida, devolve uma mensagem fixa."""
+        total = RunUsage()
         for attempt in range(1, ATTEMPTS + 1):
-            reply = await self._try_reply(question, history, business, search, agenda, now)
+            usage = RunUsage()
+            reply = await self._try_reply(question, history, business, search, agenda, now, usage)
+            total += usage
             if reply.kind != "unavailable" or attempt == ATTEMPTS:
                 break
             await asyncio.sleep(PAUSE_SECONDS)
+        describe(
+            chamadas=total.requests,
+            tokens_entrada=total.input_tokens,
+            tokens_saida=total.output_tokens,
+        )
         return reply
 
     async def _try_reply(
@@ -548,6 +559,7 @@ class Assistant:
         search: Search,
         agenda: Agenda,
         now: datetime | None,
+        usage: RunUsage,
     ) -> Reply:
         deps = Deps(
             business=business,
@@ -564,6 +576,7 @@ class Assistant:
                 model=self._model,
                 deps=deps,
                 message_history=_to_messages(history),
+                usage=usage,
                 usage_limits=UsageLimits(request_limit=MAX_REQUESTS),
                 model_settings={"timeout": 10},
                 timeout=TIMEOUT_SECONDS,
@@ -574,6 +587,7 @@ class Assistant:
         except (UnexpectedModelBehavior, UsageLimitExceeded) as error:
             # Errou de novo depois de avisado: melhor não enviar
             logger.warning("resposta barrada na conferência: %s", type(error).__name__)
+            describe(barrada=type(error).__name__)
             return Reply(UNVERIFIED, "not_found")
         except AgentRunError as error:
             logger.error("falha do agente: %s", _describe(error))

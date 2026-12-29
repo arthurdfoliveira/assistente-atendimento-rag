@@ -10,6 +10,7 @@ dependencies = [
     "fastapi>=0.168.0",
     "fastembed>=0.10.0",
     "httpx2>=2.18.1",
+    "logfire>=4",
     "pgvector>=0.5.1",
     "pwdlib[argon2]>=0.4.2",
     "pydantic-ai-slim[google,groq,openrouter]>=2.84.0",

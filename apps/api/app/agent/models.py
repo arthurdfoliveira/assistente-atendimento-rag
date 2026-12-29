@@ -13,6 +13,8 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.settings import ModelSettings
 
+from app.core.telemetry import mark
+
 logger = logging.getLogger(__name__)
 
 COOLDOWN_SECONDS = 60.0
@@ -63,10 +65,12 @@ class RestingModel(WrapperModel):
             self._failed_at = self._clock()
             self._resting_until = self._failed_at + COOLDOWN_SECONDS
             self._out_of_quota = getattr(error, "status_code", None) == OUT_OF_QUOTA
+            reason = str(getattr(error, "status_code", None) or type(error).__name__)
+            mark(f"modelo falhou: {self.model_name}", motivo=reason)
             logger.warning(
                 "%s falhou (%s), em descanso por %d s",
                 self.model_name,
-                getattr(error, "status_code", None) or type(error).__name__,
+                reason,
                 COOLDOWN_SECONDS,
             )
             raise

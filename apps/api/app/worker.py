@@ -17,6 +17,7 @@ from app.bootstrap import build_channels, open_processors
 from app.channels.base import IncomingMessage
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.core.telemetry import configure_telemetry
 from app.queue.arq import DOCUMENT_JOB_NAME, JOB_NAME, deserialize, serialize
 from app.queue.base import MAX_ATTEMPTS, DocumentHandler, MessageHandler, retry_delay
 
@@ -48,6 +49,7 @@ async def process_document(ctx: dict[str, Any], document_id: str) -> None:
 async def startup(ctx: dict[str, Any]) -> None:
     configure_logging()
     settings = get_settings()
+    configure_telemetry(settings, "worker")
     resources = AsyncExitStack[bool | None]()
     http = await resources.enter_async_context(httpx2.AsyncClient(timeout=10))
     processors = await resources.enter_async_context(

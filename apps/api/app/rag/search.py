@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.telemetry import step
 from app.rag.embeddings import Embedder
 from app.repositories import chunks
 
@@ -76,11 +77,13 @@ class DocumentSearch:
         if not question.strip():
             return []
         # Usa a CPU por alguns milissegundos: em outra thread, não trava os demais
-        (embedding,) = await asyncio.to_thread(self._embedder.embed, [question])
-        async with self._sessions() as session:
-            rankings = await rank(session, tenant_id, question, embedding)
-            best = rankings.combined()[:limit]
-            found = await chunks.load(session, best)
+        with step("embedding"):
+            (embedding,) = await asyncio.to_thread(self._embedder.embed, [question])
+        with step("busca no banco"):
+            async with self._sessions() as session:
+                rankings = await rank(session, tenant_id, question, embedding)
+                best = rankings.combined()[:limit]
+                found = await chunks.load(session, best)
         return [
             SearchHit(content=chunk.content, title=document.title, filename=document.filename)
             for chunk, document in (found[chunk_id] for chunk_id in best)

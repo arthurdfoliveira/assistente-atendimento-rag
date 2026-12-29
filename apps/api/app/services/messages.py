@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.agent.assistant import UNAVAILABLE, Reply, Turn
 from app.channels.base import Channel, IncomingMessage
 from app.channels.web import WebChannel
+from app.core.telemetry import describe, step
 from app.models import Conversation, ConversationStatus, HandoffReason, MessageRole, Tenant
 from app.repositories import conversations, handoffs, tenants
 from app.schemas.business import BusinessConfig
@@ -93,9 +94,22 @@ class MessageProcessor:
             if message.processed_at is not None:
                 return
 
-            reply = await self._answer(session, tenant, conversation, incoming)
+            with step("mensagem", canal=incoming.channel, conversa=str(conversation.id)):
+                reply = await self._answer(session, tenant, conversation, incoming)
+                if reply is not None:
+                    with step("enviar"):
+                        channel = self._channels[incoming.channel]
+                        await channel.send_text(incoming.chat_id, reply.text)
+                # Do ponto de vista do cliente: inclui a espera na fila
+                waited = datetime.now(UTC) - message.created_at
+                describe(
+                    resposta=reply.kind if reply else "calado",
+                    modelo=reply.model if reply else None,
+                    agenda=reply.outcome if reply else None,
+                    atendente=reply.handoff if reply else None,
+                    segundos=round(waited.total_seconds(), 2),
+                )
             if reply is not None:
-                await self._channels[incoming.channel].send_text(incoming.chat_id, reply.text)
                 conversations.add_reply(session, conversation, reply.text, reply.model)
 
             await conversations.mark_processed(session, message)
@@ -168,6 +182,7 @@ class MessageProcessor:
             await self._limiter.spend(incoming.key, f"{incoming.channel}:{incoming.chat_id}")
         except RateLimitedError as error:
             logger.info("limite de mensagens: %s", error.scope)
+            describe(limite=error.scope)
             return Reply(LIMITED[error.scope], "unavailable")
         except (RedisError, OSError):
             logger.exception("limite de mensagens indisponível")
