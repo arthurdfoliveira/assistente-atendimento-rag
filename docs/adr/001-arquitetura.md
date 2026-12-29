@@ -381,6 +381,21 @@ projeto depois de uma semana sem uso, o que derrubaria a demo.
 para ser respondida (o Telegram reenvia, e a idempotência absorve isso). Os
 limites devem ser reconferidos na sessão 14.
 
+**Revisão na sessão 13 (limite e acompanhamento):**
+
+- **Três limites, porque cada um cobre a falha do outro.** O do visitante some ao apagar o
+  cookie; o do IP pega isso, mas um Wi-Fi é dividido por muita gente; o total do dia protege
+  a cota mesmo contra muitos IPs.
+- **Um script dentro do Redis** confere e conta de uma vez: duas mensagens simultâneas não
+  passam juntas pela última vaga, e uma mensagem recusada não gasta o total de todos.
+- **Sem Redis, o bot não chama a IA.** Sem contador, não haveria proteção.
+- **O IP vira um código com segredo** e some em até um dia. Só vale o que os nossos
+  servidores escreveram em `X-Forwarded-For` (`TRUSTED_PROXIES`): o resto o visitante inventa.
+- **O código fala OpenTelemetry**, um padrão aberto, e só `core/telemetry.py` conhece o
+  Logfire: trocar de ferramenta muda um arquivo.
+- **O texto das conversas não é enviado.** Perde-se a leitura da conversa no Logfire, mas ela
+  já está no painel, e dado pessoal não vai para um terceiro.
+
 ## Fixo, sem alternativa razoável
 
 - `tenant_id` em todas as tabelas, com um tenant em uso.

@@ -189,6 +189,8 @@ que só roda com um clique.
 - [x] Chat web
 - [x] WhatsApp, demonstrado no ambiente de testes da 360dialog
 - [x] Evals com taxa de acerto publicada aqui
+- [x] Limite de mensagens por visitante, por IP e no total do dia
+- [x] Acompanhamento de tokens e tempo por resposta, sem o texto das conversas
 - [ ] Deploy e landing page com demonstração
 
 Fora do MVP: pagamentos, áudio, imagens, integração com Google Calendar, vários
@@ -198,5 +200,6 @@ clientes no mesmo deploy e WhatsApp com número verificado.
 
 - [Escopo](docs/escopo.md)
 - [Plano](docs/plano.md)
+- [Acompanhar o bot no Logfire](docs/logfire.md)
 - [Decisões de arquitetura](docs/adr/)
 - [Progresso](docs/progresso.md)

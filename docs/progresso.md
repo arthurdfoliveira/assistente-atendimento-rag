@@ -429,7 +429,7 @@ rodada completa** depois das correções: a cota do dia acabou.
       empresa (`BUSINESS_VERIFICATION_NEEDED`, erro 131031). O adaptador continua no código.
 - [x] Arthur testar pela 360dialog, seguindo [whatsapp.md](whatsapp.md). São 25 envios no
       total: guardar o que resta para o vídeo.
-- [ ] Limite de mensagens por visitante (sessão 13): **o chat não pode ir ao ar sem ele.**
+- [x] Limite de mensagens por visitante (sessão 13).
 
 ---
 
@@ -484,9 +484,36 @@ números não pega isso.
 
 ### Pendências
 
-- [ ] Arthur cadastrar `GEMINI_API_KEY` e `GROQ_API_KEY` como secrets e rodar o workflow.
+- [x] Arthur cadastrar os secrets e rodar o workflow: 12/12 em `ataque`, em 29/12.
 - [ ] Reduzir frases inventadas sem número (ver o limite conhecido acima).
-- [ ] **Próxima: sessão 13 (Dia 13)** do plano: observabilidade e limite de mensagens.
+
+---
+
+## Sessão 13 (Dia 13): 2026-12-29 (concluída)
+
+### Feito
+
+- **Limite de mensagens** no chat do site, no Telegram e no WhatsApp: por visitante (8 por
+  minuto, 40 por dia), por IP no site (20 e 120) e total de 300 por dia. Ajustável no `.env`.
+- **Acompanhamento com Logfire**, opcional: etapas, tempo, modelo e tokens de cada resposta,
+  sem o texto das conversas. Guia em [logfire.md](logfire.md).
+
+### Decisões e aprendizados
+
+- **Pedir um atendente funciona mesmo no limite** no Telegram e no WhatsApp, porque não usa
+  a IA. No chat do site, o limite vale para tudo.
+- **O bot avisa uma vez e se cala:** responder a cada mensagem de spam seria spam também.
+- **Reenvio da fila não conta de novo:** a mesma mensagem gasta uma vaga só.
+- **Achado no workflow:** a regra de questionar recusas gastou uma chamada a mais em 5 dos
+  12 ataques. O Logfire vai mostrar se isso pesa no uso normal.
+
+### Pendências
+
+- [ ] Arthur criar a conta no Logfire e testar as consultas do guia.
+- [ ] Conferir `TRUSTED_PROXIES` no deploy: errado, todos teriam o mesmo IP.
+- [ ] Reduzir frases inventadas sem número (sessão 12).
+- [ ] **Próxima: sessão 14 (Dia 14)** do plano: deploy. Antes, resolver a memória do worker
+      (~700 MB contra 512 MB da hospedagem gratuita).
 
 ---
 
@@ -615,7 +642,7 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 13 do docs/plano.md. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 14 do docs/plano.md. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

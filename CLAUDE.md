@@ -30,6 +30,9 @@
   Não afrouxe essa conferência para uma resposta passar.
 - Reserva e cancelamento: proposta em uma mensagem, confirmação em outra, garantidas
   por app/services/booking.py. O texto de "agendado" sai do sistema, nunca do LLM.
+- Limite de mensagens em services/rate_limit.py, contado antes de chamar a IA.
+- Acompanhamento só via core/telemetry.py. Texto de conversa, nome e telefone nunca vão
+  para o Logfire nem para o log.
 - Toda entrada/saída de API usa schema Pydantic.
 - Rotas do painel ficam em /api, exigem login (UserDep) e filtram por user.tenant_id.
 - Front em apps/web/src/features/<assunto>: telas, e queries.ts com as chamadas à API.
