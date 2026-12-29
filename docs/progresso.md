@@ -546,6 +546,22 @@ números não pega isso.
 
 ---
 
+## Sessão 14B (interface): 2026-12-29 (esperando aprovação)
+
+### Feito
+
+- Identidade da Pulso: preto e laranja-avermelhado, logo do P com sinal vital, fonte Archivo.
+- Chat: horários livres com um clique, nova conversa, hora nas mensagens, sem a fonte no texto.
+- Painel: tela inicial, menu embaixo no celular e a fonte de cada resposta do bot.
+
+### Para publicar, nesta ordem
+
+1. `git push` e esperar o Render publicar.
+2. Só depois, `make seed ENV_FILE=.env.producao`. Antes disso, a versão antiga da API não
+   entenderia a configuração nova e pararia de responder.
+
+---
+
 ## Como retomar (depois de reiniciar o computador)
 
 Os passos 5 a 7 (túnel e webhook) só são necessários para testar o bot no

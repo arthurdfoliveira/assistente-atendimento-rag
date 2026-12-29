@@ -18,7 +18,7 @@ publicado: deploy, landing page explicando o projeto e demo funcionando.
 
 ## Funcionalidades do MVP
 1. **Responder dúvidas com RAG:** busca nos documentos da academia
-   (planos, horários, regras, FAQ), responde citando a fonte. Se não
+   (planos, horários, regras, FAQ), responde com base neles; a fonte aparece no painel, para o atendente conferir. Se não
    encontrar, diz que não sabe e oferece um atendente.
 2. **Agendar:** aula experimental e sessão com personal. O agente consulta
    horários livres no banco, cria o agendamento e confirma com o cliente.
@@ -59,7 +59,7 @@ publicado: deploy, landing page explicando o projeto e demo funcionando.
 
 ## Critérios de aceite
 - Bot responde no Telegram, no chat web e no WhatsApp (número de teste)
-  com citação da fonte.
+  com a fonte de cada resposta visível no painel.
 - Agendamento funciona de ponta a ponta e aparece no painel.
 - Pergunta fora do escopo é recusada; pedido de humano vira alerta no painel.
 - Evals com 40 perguntas rodando sob demanda, com a taxa de acerto no README.

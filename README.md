@@ -10,7 +10,7 @@ arquitetura não depende do nicho: para atender uma barbearia, uma clínica ou u
 loja, a meta é trocar só os documentos e a configuração, sem mexer no código.
 
 > **Em desenvolvimento.** Hoje o bot responde no Telegram e em um chat web com base nos documentos,
-> cita a fonte, admite quando não sabe, agenda horários e passa a conversa para uma pessoa. O que
+> guarda a fonte de cada resposta no painel, admite quando não sabe, agenda horários e passa a conversa para uma pessoa. O que
 > falta está no [roadmap](#roadmap).
 
 ## Stack
@@ -180,7 +180,7 @@ que só roda com um clique.
 - [x] Fila de mensagens com idempotência
 - [x] Ingestão de documentos (PDF e Markdown) com embeddings locais
 - [x] Busca híbrida (significado e palavras), com medição sem LLM
-- [x] Agente que responde citando a fonte, com conferência por código
+- [x] Agente que responde com fonte conferida por código e visível no painel
 - [x] Agendamento com vagas reais, confirmação e cancelamento
 - [x] Repasse para humano, com horário de atendimento
 - [x] Defesas contra manipulação do bot, com evals de ataque

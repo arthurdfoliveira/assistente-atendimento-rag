@@ -31,6 +31,9 @@
   Não afrouxe essa conferência para uma resposta passar.
 - Reserva e cancelamento: proposta em uma mensagem, confirmação em outra, garantidas
   por app/services/booking.py. O texto de "agendado" sai do sistema, nunca do LLM.
+- A fonte da resposta vai em Message.sources e só aparece no painel, nunca para o cliente.
+- Cor, logo, saudação e sugestões vêm do seed (`brand` no negocio.yaml e logo.svg). As telas
+  usam os nomes de cor de apps/web/src/index.css (ground, surface, ink, accent...).
 - Limite de mensagens em services/rate_limit.py, contado antes de chamar a IA.
 - Acompanhamento só via core/telemetry.py. Texto de conversa, nome e telefone nunca vão
   para o Logfire nem para o log.

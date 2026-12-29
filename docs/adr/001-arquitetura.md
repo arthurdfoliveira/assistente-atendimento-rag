@@ -419,6 +419,16 @@ limites devem ser reconferidos na sessão 14.
 - **Conversas somem 7 dias depois da última mensagem**, e a reserva, 7 dias depois do horário.
 - **Koyeb descartado:** o plano gratuito dele não está mais disponível para contas novas.
 
+**Revisão na sessão 14B (interface):**
+
+- **A cara do negócio é configuração.** Cor, logo e frases vêm da pasta do seed, e a API
+  recusa uma cor que não dê para ler sobre o fundo. Trocar de nicho troca o visual sem código.
+- **A fonte saiu da mensagem do cliente.** No WhatsApp ninguém escreve "Fonte: ...". A
+  conferência continua igual, e o trecho usado fica guardado para o atendente ver no painel.
+  É uma cópia, porque o documento pode mudar depois.
+- **A logo é mostrada como imagem**, e não como HTML: um script dentro do SVG não roda.
+- **A fonte das letras é servida pelo próprio site**, sem chamar o Google a cada visita.
+
 ## Fixo, sem alternativa razoável
 
 - `tenant_id` em todas as tabelas, com um tenant em uso.
