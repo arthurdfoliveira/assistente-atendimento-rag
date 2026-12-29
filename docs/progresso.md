@@ -546,7 +546,7 @@ números não pega isso.
 
 ---
 
-## Sessão 14B (interface): 2026-12-29 (esperando aprovação)
+## Sessão 14B (interface): 2026-12-29 (concluída e no ar)
 
 ### Feito
 
@@ -554,11 +554,13 @@ números não pega isso.
 - Chat: horários livres com um clique, nova conversa, hora nas mensagens, sem a fonte no texto.
 - Painel: tela inicial, menu embaixo no celular e a fonte de cada resposta do bot.
 
-### Para publicar, nesta ordem
+### Para lembrar
 
-1. `git push` e esperar o Render publicar.
-2. Só depois, `make seed ENV_FILE=.env.producao`. Antes disso, a versão antiga da API não
-   entenderia a configuração nova e pararia de responder.
+- Mudança no formato do `negocio.yaml`: primeiro publicar a API, depois
+  `make seed ENV_FILE=.env.producao`. Na ordem contrária, a API antiga não entende a
+  configuração nova e para de responder.
+- Nesta publicação o Render não começou sozinho: foi preciso **Manual Deploy**. Conferir em
+  Settings se Auto-Deploy está em "After CI Checks Pass".
 
 ---
 
