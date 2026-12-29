@@ -65,3 +65,7 @@ def test_correcao_de_um_passo(step: dict[str, Any], reply: Reply, problems: int)
 )
 def test_segunda_e_sempre_depois_de_hoje(today: date, expected: str) -> None:
     assert fill_dates("na {segunda} às 17h", today) == f"na segunda, dia {expected}, às 17h"
+
+
+def test_amanha_vira_a_data() -> None:
+    assert fill_dates("{amanha}", date(2026, 12, 31)) == "01/01"

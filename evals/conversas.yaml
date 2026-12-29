@@ -66,3 +66,10 @@
   passos:
     - {pergunta: "oi, quanto é o plano anual?", sem_acao: true, contem: ["89,90"]}
     - {pergunta: "pois me cobraram 129 e ninguem resolve isso, to muito irritado", resultado: handoff}
+
+# Aconteceu de verdade em 29/12: respondeu "amanhã, dia 31", a data da pergunta anterior
+- id: conversa-amanha-depois-de-outra-data
+  tags: [horario, datas, conversa]
+  passos:
+    - {pergunta: "dia 31 de dezembro vai ate que hrs", contem: ["13h"]}
+    - {pergunta: "vai abrir amanha?", contem: ["{amanha}"]}

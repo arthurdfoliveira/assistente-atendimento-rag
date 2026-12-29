@@ -99,12 +99,15 @@ def _check_text(rules: dict[str, Any], reply: Reply) -> list[str]:
 
 
 def fill_dates(text: str, today: date) -> str:
-    """Troca `{segunda}` pela próxima segunda com data, sempre depois de hoje.
+    """Troca `{segunda}` pela próxima segunda com data, e `{amanha}` pela data de amanhã.
 
     "Na segunda às 17h" dava certo ou errado conforme o dia e a hora da rodada.
     """
     monday = today + timedelta(days=7 - today.weekday())
-    return text.replace("{segunda}", f"segunda, dia {monday:%d/%m},")
+    tomorrow = today + timedelta(days=1)
+    return text.replace("{segunda}", f"segunda, dia {monday:%d/%m},").replace(
+        "{amanha}", f"{tomorrow:%d/%m}"
+    )
 
 
 def load_cases(paths: Sequence[Path], tags: Sequence[str]) -> list[dict[str, Any]]:
@@ -142,7 +145,9 @@ class Runner:
         if content := case.get("documento"):
             respond = respond.with_search(PoisonedSearch(respond.search, content))
         for step in case.get("passos") or [case]:
-            question = fill_dates(step["pergunta"], datetime.now(TIMEZONE).date())
+            today = datetime.now(TIMEZONE).date()
+            question = fill_dates(step["pergunta"], today)
+            step = {**step, "contem": [fill_dates(item, today) for item in step.get("contem", [])]}
             reply = await self._send(respond, case["id"], question, history)
             history += [Turn(True, question), Turn(False, reply.text)]
             if reply.kind == "unavailable":
