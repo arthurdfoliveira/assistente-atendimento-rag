@@ -12,8 +12,9 @@ import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
-# Muda quando a divisão muda, para os documentos serem processados de novo
-CHUNKER_VERSION = 1
+# Muda quando a divisão ou o cálculo dos embeddings muda, para os documentos serem
+# processados de novo
+CHUNKER_VERSION = 2
 
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")

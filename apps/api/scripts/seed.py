@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
-from app.rag.embeddings import FastEmbedder
+from app.rag.embeddings import LocalEmbedder
 from app.rag.extraction import DocumentError
 from app.rag.ingestion import DocumentIngestor
 from app.services.seeding import seed
@@ -25,7 +25,7 @@ STATUS = {"created": "novo", "updated": "atualizado", "unchanged": "sem mudança
 async def run(folder: Path) -> None:
     settings = Settings()
     print("Carregando o modelo de embedding (na primeira vez, baixa uns 130 MB)...", flush=True)
-    embedder = FastEmbedder(settings.embedding_cache_dir)
+    embedder = LocalEmbedder(settings.embedding_cache_dir)
     engine = create_engine(settings.database_url)
     try:
         sessions = create_session_factory(engine)

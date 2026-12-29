@@ -16,7 +16,7 @@ import yaml
 
 from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
-from app.rag.embeddings import Embedder, FastEmbedder
+from app.rag.embeddings import Embedder, LocalEmbedder
 from app.rag.search import DEFAULT_LIMIT, rank
 from app.repositories import chunks, tenants
 from app.services.seeding import SEED_PREFIX
@@ -78,7 +78,7 @@ async def run(name: str, questions: Sequence[dict[str, Any]], embedder: Embedder
 
 
 async def main(paths: Sequence[Path]) -> None:
-    embedder = FastEmbedder(Settings().embedding_cache_dir)
+    embedder = LocalEmbedder(Settings().embedding_cache_dir)
     for path in paths:
         await run(path.name, load_questions(path), embedder)
 

@@ -9,14 +9,14 @@ import asyncio
 
 from app.core.config import Settings
 from app.core.database import create_engine, create_session_factory
-from app.rag.embeddings import FastEmbedder
+from app.rag.embeddings import LocalEmbedder
 from app.rag.search import DocumentSearch
 from app.repositories import tenants
 
 
 async def run(question: str) -> None:
     settings = Settings()
-    embedder = FastEmbedder(settings.embedding_cache_dir)
+    embedder = LocalEmbedder(settings.embedding_cache_dir)
     engine = create_engine(settings.database_url)
     try:
         sessions = create_session_factory(engine)

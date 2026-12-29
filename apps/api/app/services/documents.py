@@ -7,7 +7,7 @@ from pathlib import PurePath
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import Document, DocumentStatus
-from app.rag.embeddings import FastEmbedder
+from app.rag.embeddings import LocalEmbedder
 from app.rag.extraction import SUPPORTED_SUFFIXES, DocumentError
 from app.rag.ingestion import DocumentIngestor, fingerprint
 from app.repositories import documents
@@ -37,7 +37,7 @@ async def receive_upload(
     if not data.strip():
         raise DocumentError("O arquivo está vazio.")
 
-    content_hash = fingerprint(FastEmbedder.name, data)
+    content_hash = fingerprint(LocalEmbedder.name, data)
     existing = await documents.find_by_hash(session, tenant_id, content_hash)
     if existing is not None:
         if existing.status is not DocumentStatus.FAILED:
