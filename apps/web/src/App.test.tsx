@@ -418,14 +418,17 @@ test("uma sugestão envia a pergunta pronta", async () => {
   expect(screen.queryByText("Como posso ajudar?")).toBeNull();
 });
 
-test("o chat avisa a queda e mantém o texto", async () => {
+test.each([
+  [503, "O chat está fora do ar."],
+  [429, "Muitas mensagens em pouco tempo. Tente de novo em 40 segundos."],
+])("o chat explica a recusa %i e mantém o texto", async (status, reason) => {
   liveChat();
-  server.use(http.post("*/api/chat/messages", () => fail(503, "O chat está fora do ar.")));
+  server.use(http.post("*/api/chat/messages", () => fail(status, reason)));
   const user = open("/chat");
 
   await user.type(await screen.findByLabelText("Mensagem"), "oi{Enter}");
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("fora do ar");
+  expect(await screen.findByRole("alert")).toHaveTextContent(reason);
   expect(screen.getByLabelText("Mensagem")).toHaveValue("oi");
 });
 
