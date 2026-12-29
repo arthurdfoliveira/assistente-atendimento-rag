@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { client, unwrap, type Schemas } from "../../api/client";
+import { ApiError, client, unwrap, type Schemas } from "../../api/client";
 
 export type ChatMessage = Pick<Schemas["ChatMessage"], "id" | "role" | "text">;
 
@@ -11,6 +11,9 @@ const WAITING_MS = 1000;
 const IDLE_MS = 5000;
 // Se a mensagem não aparecer gravada até aqui, o worker está fora do ar
 const GIVE_UP_MS = 120_000;
+// A hospedagem gratuita desliga a API parada, e ela leva até uns 3 minutos para voltar
+const WAKE_RETRIES = 36;
+const WAKE_MS = 5000;
 
 /** A conversa do visitante. Quem ele é vem do cookie, que o JavaScript não enxerga. */
 export function useChat() {
@@ -21,6 +24,8 @@ export function useChat() {
   const state = useQuery({
     queryKey: CHAT_KEY,
     queryFn: () => unwrap(client.GET("/api/chat")),
+    retry: (failures, error) => isAsleep(error) && failures < WAKE_RETRIES,
+    retryDelay: WAKE_MS,
     refetchInterval: (query) => {
       const data = query.state.data;
       return data?.waiting || missingFrom(data, sent).some(isFresh) ? WAITING_MS : IDLE_MS;
@@ -48,6 +53,11 @@ export function useChat() {
 function missingFrom<T extends { id: string }>(data: Schemas["ChatState"] | undefined, sent: T[]) {
   const saved = new Set(data?.messages.map((item) => item.id));
   return sent.filter((item) => !saved.has(item.id));
+}
+
+/** Sem resposta, ou o servidor da frente avisando que a API ainda não está de pé. */
+function isAsleep(error: Error) {
+  return error instanceof ApiError && [0, 502, 503, 504].includes(error.status);
 }
 
 function isFresh(item: { at: number }) {

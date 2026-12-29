@@ -442,3 +442,22 @@ test("mostra quando quem responde é uma pessoa", async () => {
   expect(await screen.findByText("Você está com um atendente")).toBeVisible();
   expect(screen.getByText("Atendente")).toBeVisible();
 });
+
+test("explica a demora quando o servidor está acordando, e abre sozinha", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    liveChat();
+    server.use(
+      http.get("*/api/chat", () => new HttpResponse("<html>", { status: 502 }), { once: true }),
+    );
+    open("/chat");
+
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(await screen.findByText(/está acordando/)).toBeVisible();
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await screen.findByText("Como posso ajudar?")).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+});

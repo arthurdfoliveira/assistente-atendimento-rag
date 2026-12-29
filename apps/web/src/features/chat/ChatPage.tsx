@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../api/client";
 import { MessageBox } from "../../components/MessageBox";
@@ -6,6 +6,7 @@ import { ErrorNotice, Loading } from "../../components/ui";
 import { useChat, type ChatMessage } from "./queries";
 
 // Servem para qualquer negócio: nada aqui pode citar um nicho
+const PATIENCE_MS = 4000;
 const SUGGESTIONS = ["Qual o horário de funcionamento?", "Quanto custa?", "Quero agendar"];
 
 export function ChatPage() {
@@ -29,7 +30,7 @@ export function ChatPage() {
       </p>
 
       <div className="min-h-0 flex-1 overflow-y-auto bg-stone-50 p-4">
-        {state.isPending && <Loading />}
+        {state.isPending && <Waking />}
         {state.isError && <ErrorNotice>{errorMessage(state.error)}</ErrorNotice>}
         {state.isSuccess && messages.length === 0 && (
           <div className="py-8 text-center">
@@ -70,6 +71,24 @@ export function ChatPage() {
         onSend={(draft, onSent) => send.mutate(draft, { onSuccess: onSent })}
       />
     </main>
+  );
+}
+
+/** Uma espera comum não precisa de explicação; uma longa, sim. */
+function Waking() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), PATIENCE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!slow) return <Loading />;
+  return (
+    <p role="status" className="py-8 text-center text-sm text-stone-600">
+      O servidor gratuito desta demonstração estava dormindo e está acordando.
+      <br />
+      Pode levar até 3 minutos. A página abre sozinha quando ele estiver pronto.
+    </p>
   );
 }
 
