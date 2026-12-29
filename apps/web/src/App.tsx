@@ -7,18 +7,23 @@ import { AttendancePage } from "./features/attendance/AttendancePage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { useSession } from "./features/auth/session";
 import { BookingsPage } from "./features/bookings/BookingsPage";
+import { BrandTheme } from "./features/brand/brand";
 import { ChatPage } from "./features/chat/ChatPage";
 import { ConversationsPage } from "./features/conversations/ConversationsPage";
 import { DocumentsPage } from "./features/documents/DocumentsPage";
+import { HomePage } from "./features/home/HomePage";
 
 export function App() {
   return (
-    <Routes>
-      <Route path="/chat" element={<ChatPage />} />
-      <Route path="/painel/*" element={<Panel />} />
-      {/* A landing page pública entra aqui na sessão 16 */}
-      <Route path="*" element={<Navigate to="/painel" replace />} />
-    </Routes>
+    <>
+      <BrandTheme />
+      <Routes>
+        <Route path="/chat" element={<ChatPage />} />
+        <Route path="/painel/*" element={<Panel />} />
+        {/* A landing page pública entra aqui na sessão 16 */}
+        <Route path="*" element={<Navigate to="/painel" replace />} />
+      </Routes>
+    </>
   );
 }
 
@@ -38,11 +43,12 @@ function Panel() {
   return (
     <Routes>
       <Route element={<Shell user={session.data} />}>
+        <Route path="inicio" element={<HomePage />} />
         <Route path="conversas/:id?" element={<ConversationsPage />} />
         <Route path="atendimento" element={<AttendancePage />} />
         <Route path="agendamentos" element={<BookingsPage />} />
         <Route path="documentos" element={<DocumentsPage />} />
-        <Route path="*" element={<Navigate to="/painel/conversas" replace />} />
+        <Route path="*" element={<Navigate to="/painel/inicio" replace />} />
       </Route>
     </Routes>
   );

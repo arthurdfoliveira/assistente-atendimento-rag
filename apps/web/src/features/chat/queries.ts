@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { ApiError, client, unwrap, type Schemas } from "../../api/client";
 
-export type ChatMessage = Pick<Schemas["ChatMessage"], "id" | "role" | "text">;
+export type ChatMessage = Pick<Schemas["ChatMessage"], "id" | "role" | "text" | "created_at">;
 
 const CHAT_KEY = ["chat"];
 const WAITING_MS = 1000;
@@ -36,7 +36,24 @@ export function useChat() {
     mutationFn: (body: Schemas["ChatQuestion"]) =>
       unwrap(client.POST("/api/chat/messages", { body })),
     onSuccess: (_, { id, text }) => {
-      setSent((items) => [...items, { id, text: text.trim(), role: "customer", at: Date.now() }]);
+      setSent((items) => [
+        ...items,
+        {
+          id,
+          text: text.trim(),
+          role: "customer",
+          at: Date.now(),
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      return queryClient.invalidateQueries({ queryKey: CHAT_KEY });
+    },
+  });
+
+  const restart = useMutation({
+    mutationFn: () => unwrap(client.POST("/api/chat/restart")),
+    onSuccess: () => {
+      setSent([]);
       return queryClient.invalidateQueries({ queryKey: CHAT_KEY });
     },
   });
@@ -45,9 +62,19 @@ export function useChat() {
   return {
     state,
     send,
+    restart,
     messages: [...(state.data?.messages ?? []), ...missing] satisfies ChatMessage[],
     waiting: Boolean(state.data?.waiting) || missing.some(isFresh),
   };
+}
+
+/** Os próximos horários com vaga. Sem eles a conversa funciona igual, então um erro só some. */
+export function useOpenings() {
+  return useQuery({
+    queryKey: ["openings"],
+    queryFn: () => unwrap(client.GET("/api/chat/slots")),
+    refetchInterval: 60_000,
+  });
 }
 
 function missingFrom<T extends { id: string }>(data: Schemas["ChatState"] | undefined, sent: T[]) {

@@ -13,6 +13,8 @@ export default defineConfig({
     // cookie de sessão funciona sem CORS.
     proxy: { "/api": process.env.API_URL ?? "http://localhost:8000" },
   },
+  // A política de segurança do site só aceita fontes vindas de arquivo, e não embutidas no CSS
+  build: { assetsInlineLimit: 0 },
   test: {
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",

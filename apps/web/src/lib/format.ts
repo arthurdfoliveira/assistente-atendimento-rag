@@ -18,6 +18,10 @@ export function shortMoment(iso: string, now = new Date()): string {
   return date.toDateString() === now.toDateString() ? time.format(date) : day.format(date);
 }
 
+export function clock(iso: string): string {
+  return time.format(new Date(iso));
+}
+
 export function fullMoment(iso: string): string {
   return full.format(new Date(iso));
 }

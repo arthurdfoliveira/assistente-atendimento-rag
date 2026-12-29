@@ -19,7 +19,7 @@ export function ConversationsPage() {
     <div className="flex h-full">
       {/* No celular, uma coluna por vez: a lista ou a conversa */}
       <div
-        className={`w-full flex-col border-r border-stone-200 bg-white md:flex md:w-80 lg:w-96 ${id ? "hidden" : "flex"}`}
+        className={`border-line w-full flex-col md:flex md:w-80 md:border-r lg:w-96 ${id ? "hidden" : "flex"}`}
       >
         <ConversationList />
       </div>
@@ -27,7 +27,9 @@ export function ConversationsPage() {
         {id ? (
           <Thread key={id} id={id} />
         ) : (
-          <Empty title="Escolha uma conversa">Ela aparece aqui, do começo ao fim.</Empty>
+          <div className="px-4">
+            <Empty title="Escolha uma conversa">Ela aparece aqui, do começo ao fim.</Empty>
+          </div>
         )}
       </div>
     </div>
@@ -41,16 +43,16 @@ function ConversationList() {
 
   return (
     <>
-      <div className="border-b border-stone-200 p-4">
-        <h1 className="text-lg font-semibold">Conversas</h1>
-        <div role="group" aria-label="Filtrar conversas" className="mt-3 flex flex-wrap gap-2">
+      <div className="px-4 pt-4 pb-3 md:pt-6">
+        <h1 className="font-display text-xl">Conversas</h1>
+        <div role="group" aria-label="Filtrar conversas" className="mt-3 flex flex-wrap gap-5">
           {FILTERS.map(({ value, label }) => (
             <button
               key={label}
               type="button"
               aria-pressed={status === value}
               onClick={() => setStatus(value)}
-              className="aria-pressed:border-brand-700 aria-pressed:bg-brand-700 rounded-full border border-stone-300 px-3 py-1 text-sm transition hover:bg-stone-50 aria-pressed:text-white"
+              className="text-muted hover:text-ink aria-pressed:border-accent aria-pressed:text-ink border-b-2 border-transparent pb-1 text-sm font-medium transition"
             >
               {label}
             </button>
@@ -66,9 +68,13 @@ function ConversationList() {
         )}
         {list.isPending && <Loading />}
         {list.isSuccess && items.length === 0 && (
-          <Empty title={status ? "Nenhuma com atendente" : "Nenhuma conversa ainda"}>
-            {status ? undefined : "Assim que alguém escrever para o bot, a conversa aparece aqui."}
-          </Empty>
+          <div className="px-4">
+            <Empty title={status ? "Nenhuma com atendente" : "Nenhuma conversa ainda"}>
+              {status
+                ? undefined
+                : "Assim que alguém escrever para o bot, a conversa aparece aqui."}
+            </Empty>
+          </div>
         )}
         <ul>
           {items.map((item) => (
@@ -82,7 +88,7 @@ function ConversationList() {
             type="button"
             onClick={() => void list.fetchNextPage()}
             disabled={list.isFetchingNextPage}
-            className="text-brand-700 w-full p-3 text-sm font-medium hover:bg-stone-50"
+            className="text-accent hover:bg-surface w-full p-3 text-sm font-medium"
           >
             {list.isFetchingNextPage ? "Carregando…" : "Ver mais antigas"}
           </button>
@@ -97,17 +103,17 @@ function Row({ item }: { item: ConversationItem }) {
     <NavLink
       to={`/painel/conversas/${item.id}`}
       className={({ isActive }) =>
-        `block border-b border-stone-100 px-4 py-3 transition ${isActive ? "bg-brand-50" : "hover:bg-stone-50"}`
+        `border-line block border-t px-4 py-3 transition ${isActive ? "bg-raised" : "hover:bg-surface"}`
       }
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="truncate font-medium">{item.customer_name ?? "Visitante"}</span>
-        <time dateTime={item.last_message_at} className="shrink-0 text-xs text-stone-500">
+        <time dateTime={item.last_message_at} className="text-muted shrink-0 text-xs">
           {shortMoment(item.last_message_at)}
         </time>
       </div>
-      <p className="mt-0.5 truncate text-sm text-stone-600">{item.last_message}</p>
-      <div className="mt-2 flex items-center gap-2 text-xs text-stone-500">
+      <p className="text-muted mt-0.5 truncate text-sm">{item.last_message}</p>
+      <div className="text-muted mt-2 flex items-center gap-2 text-xs">
         <StatusBadge status={item.status} />
         {channelName(item.channel)}
       </div>

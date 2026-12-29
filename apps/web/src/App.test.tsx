@@ -76,6 +76,30 @@ test("sair volta para o login", async () => {
   expect(await screen.findByLabelText("Senha")).toBeVisible();
 });
 
+// --- início ---
+
+test("o início mostra quem espera, a agenda e o resumo do dia", async () => {
+  server.use(
+    http.get("*/api/overview", () =>
+      HttpResponse.json({
+        conversations: 4,
+        handed_off: 1,
+        channels: [
+          { channel: "whatsapp", conversations: 3 },
+          { channel: "web", conversations: 1 },
+        ],
+      }),
+    ),
+    http.get("*/api/attendance", () => HttpResponse.json([QUEUED])),
+  );
+  open("/painel");
+
+  expect(await screen.findByRole("heading", { name: "1 pessoa esperando você" })).toBeVisible();
+  expect(screen.getByRole("link", { name: /Maria/ })).toHaveTextContent("Cliente irritado");
+  expect(await screen.findByText(/WhatsApp: 3, Chat do site: 1/)).toBeVisible();
+  expect(await screen.findByText("Nenhuma reserva")).toBeVisible();
+});
+
 // --- conversas ---
 
 test("lista vazia explica o que vai aparecer", async () => {
@@ -99,6 +123,7 @@ test("abre uma conversa e mostra o texto do cliente sem interpretar HTML", async
             role: "customer",
             content: attack,
             model: null,
+            sources: null,
             created_at: "2027-01-04T12:00:00Z",
           },
           {
@@ -106,6 +131,7 @@ test("abre uma conversa e mostra o texto do cliente sem interpretar HTML", async
             role: "bot",
             content: "Olá!",
             model: "modelo-x",
+            sources: [{ title: "Preços", content: "Corte: R$ 40" }],
             created_at: "2027-01-04T12:00:01Z",
           },
         ],
@@ -120,6 +146,9 @@ test("abre uma conversa e mostra o texto do cliente sem interpretar HTML", async
   expect(await within(thread).findByText(attack)).toBeVisible();
   expect(within(thread).queryByRole("img")).toBeNull();
   expect(within(thread).getByText(/modelo-x/)).toBeVisible();
+  expect(within(thread).getByText("Corte: R$ 40")).not.toBeVisible();
+  await user.click(within(thread).getByText("Fonte: Preços"));
+  expect(within(thread).getByText("Corte: R$ 40")).toBeVisible();
 });
 
 test("o filtro pede só quem está com atendente", async () => {
@@ -186,6 +215,7 @@ test("falha ao enviar mantém o texto, e tentar de novo usa a mesma chave", asyn
         role: "human",
         content: body.text,
         model: null,
+        sources: null,
         created_at: "2027-01-04T12:00:00Z",
       };
       state.status = "human";
@@ -460,4 +490,49 @@ test("explica a demora quando o servidor está acordando, e abre sozinha", async
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("um horário livre vira uma mensagem pedindo a reserva", async () => {
+  const { asked } = liveChat();
+  const message = "Quero agendar corte: João, terça-feira, 05/01, às 9h";
+  server.use(
+    http.get("*/api/chat/slots", () =>
+      HttpResponse.json([
+        {
+          resource: "João",
+          label: "corte",
+          when: "terça-feira, 05/01, às 9h",
+          vacancies: 1,
+          message,
+        },
+      ]),
+    ),
+  );
+  const user = open("/chat");
+
+  await user.click(await screen.findByRole("button", { name: /João/ }));
+
+  await waitFor(() => expect(asked.map((item) => item.text)).toEqual([message]));
+});
+
+test("começar outra conversa pede confirmação e limpa a tela", async () => {
+  const { chat } = liveChat({
+    messages: [{ id: "1", role: "bot", text: "Olá!", created_at: "2027-01-04T12:00:00Z" }],
+  });
+  server.use(
+    http.post("*/api/chat/restart", () => {
+      chat.messages = [];
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const user = open("/chat");
+  const button = await screen.findByRole("button", { name: "Nova conversa" });
+
+  await user.click(button);
+  expect(screen.getByText("Olá!")).toBeVisible();
+  await user.click(button);
+
+  expect(await screen.findByText("Como posso ajudar?")).toBeVisible();
+  expect(screen.queryByText("Olá!")).toBeNull();
 });

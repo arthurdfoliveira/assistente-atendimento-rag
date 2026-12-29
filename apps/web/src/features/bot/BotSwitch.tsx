@@ -9,12 +9,13 @@ export function BotSwitch() {
   const bot = useBot();
   const setBot = useSetBot();
   if (!bot.data) return null;
-
   const { enabled } = bot.data;
+
   function toggle() {
     // Ligar não assusta ninguém; desligar afeta todos os clientes
     if (!enabled || window.confirm(QUESTION)) setBot.mutate(!enabled);
   }
+
   return (
     <div>
       <button
@@ -24,13 +25,13 @@ export function BotSwitch() {
         aria-label="Bot"
         onClick={toggle}
         disabled={setBot.isPending}
-        className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-stone-600 transition hover:bg-stone-100 md:w-full"
+        className="flex items-center gap-3 rounded-md px-3 py-2 text-sm transition md:w-full"
       >
         <span
           aria-hidden
-          className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition ${enabled ? "bg-brand-700 justify-end" : "justify-start bg-stone-400"}`}
+          className={`flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition ${enabled ? "bg-good justify-end" : "bg-line justify-start"}`}
         >
-          <span className="size-4 rounded-full bg-white" />
+          <span className={`size-3 rounded-full ${enabled ? "bg-ground" : "bg-muted"}`} />
         </span>
         <span className="max-sm:sr-only">{enabled ? "Bot ligado" : "Bot desligado"}</span>
       </button>
@@ -44,7 +45,7 @@ export function BotOffBanner() {
   const bot = useBot();
   if (bot.data?.enabled !== false) return null;
   return (
-    <p role="status" className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
+    <p role="status" className="bg-warn text-ground px-4 py-2 text-sm font-medium">
       O bot está desligado. Os clientes só são atendidos por aqui.
     </p>
   );

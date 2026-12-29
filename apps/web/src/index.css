@@ -1,20 +1,53 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+:root {
+  color-scheme: dark;
+  /* A cor do negócio chega da API (features/brand). Até lá, um tom neutro */
+  --brand: #d6cfc7;
+}
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
-  --color-brand-50: #effcf9;
-  --color-brand-100: #cdf5ec;
-  --color-brand-600: #0d8074;
-  --color-brand-700: #0f766e;
-  --color-brand-800: #115e59;
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Do fundo para a frente. O contraste da cor do negócio é conferido sobre `ground` */
+  --color-ground: #0e0d0c;
+  --color-surface: #171513;
+  --color-raised: #24211e;
+  --color-line: #322d29;
+  --color-ink: #f5f0ea;
+  --color-muted: #a89f96;
+  --color-accent: var(--brand);
+  --color-warn: #f2c14e;
+  --color-bad: #ff9d9d;
+  --color-good: #8fd6a4;
 }
 
 @layer base {
   body {
-    @apply bg-stone-50 text-stone-900 antialiased;
+    @apply bg-ground text-ink antialiased;
+  }
+  ::selection {
+    @apply bg-accent text-ground;
   }
   /* Quem navega pelo teclado precisa ver onde está */
   :focus-visible {
-    @apply outline-brand-600 outline-2 outline-offset-2;
+    @apply outline-accent outline-2 outline-offset-2;
   }
+  button,
+  summary {
+    cursor: pointer;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+}
+
+/* A mesma fonte, larga e pesada: a voz dos títulos */
+@utility font-display {
+  font-stretch: 122%;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
 }

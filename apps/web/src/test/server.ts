@@ -9,6 +9,14 @@ export const USER: Schemas["CurrentUser"] = {
   business: "Negócio Teste",
 };
 
+export const BRAND: Schemas["BrandInfo"] = {
+  name: "Negócio Teste",
+  color: "#ff5224",
+  logo: "",
+  greeting: "Como posso ajudar?",
+  suggestions: ["Quanto custa?", "Quero agendar"],
+};
+
 export function makeDocument(changes: Partial<Schemas["DocumentItem"]> = {}) {
   return {
     id: "d1",
@@ -35,6 +43,11 @@ export const CONVERSATION = {
 /** Uma API falsa com alguém logado e nada cadastrado. Cada teste troca o que precisa. */
 export const server = setupServer(
   http.get("*/api/auth/me", () => HttpResponse.json(USER)),
+  http.get("*/api/brand", () => HttpResponse.json(BRAND)),
+  http.get("*/api/overview", () =>
+    HttpResponse.json({ conversations: 0, handed_off: 0, channels: [] }),
+  ),
+  http.get("*/api/chat/slots", () => HttpResponse.json([])),
   http.get("*/api/documents", () => HttpResponse.json([])),
   http.get("*/api/attendance", () => HttpResponse.json([])),
   http.get("*/api/bookings", () => HttpResponse.json({ timezone: "UTC", items: [] })),

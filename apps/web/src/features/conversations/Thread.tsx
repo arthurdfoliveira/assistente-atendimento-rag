@@ -26,7 +26,7 @@ export function Thread({ id }: { id: string }) {
     return (
       <div className="space-y-4 p-4">
         <ErrorNotice>{errorMessage(conversation.error)}</ErrorNotice>
-        <Link to="/painel/conversas" className="text-brand-700 text-sm font-medium">
+        <Link to="/painel/conversas" className="text-accent text-sm font-medium">
           Voltar para a lista
         </Link>
       </div>
@@ -36,17 +36,17 @@ export function Thread({ id }: { id: string }) {
   const { customer_name, channel, status, messages } = conversation.data;
   return (
     <section aria-label="Conversa" className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-3">
+      <header className="border-line flex items-center gap-3 border-b px-4 py-3">
         <Link
           to="/painel/conversas"
           aria-label="Voltar para a lista"
-          className="-ml-1 rounded-lg p-1 text-stone-600 hover:bg-stone-100 md:hidden"
+          className="text-muted hover:text-ink -ml-1 rounded-md p-1 md:hidden"
         >
           <ArrowLeft className="size-5" aria-hidden />
         </Link>
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">{customer_name ?? "Visitante"}</h2>
-          <p className="text-xs text-stone-500">{channelName(channel)}</p>
+          <p className="text-muted text-xs">{channelName(channel)}</p>
         </div>
         <StatusBadge status={status} />
         {status === "human" && (
@@ -55,7 +55,7 @@ export function Thread({ id }: { id: string }) {
             aria-label="Encerrar atendimento"
             onClick={() => finish.mutate()}
             disabled={finish.isPending}
-            className="shrink-0 rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium transition hover:bg-stone-50 disabled:opacity-60"
+            className="border-line hover:bg-raised shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium transition disabled:opacity-60"
           >
             Encerrar
           </button>
@@ -86,23 +86,41 @@ const AUTHORS = { customer: "Cliente", bot: "Bot", human: "Atendente" };
 function Bubble({ message }: { message: MessageItem }) {
   const fromCustomer = message.role === "customer";
   const colors = {
-    customer: "border border-stone-200 bg-white",
-    bot: "bg-brand-700 text-white",
-    human: "bg-stone-800 text-white",
+    customer: "bg-raised",
+    bot: "border border-line",
+    human: "bg-accent text-ground",
   }[message.role];
   return (
     <li className={`flex flex-col ${fromCustomer ? "items-start" : "items-end"}`}>
       {/* pre-wrap mantém as quebras de linha. O React já escapa o texto: o que o cliente
           escrever nunca vira HTML. */}
       <p
-        className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm break-words whitespace-pre-wrap ${colors}`}
+        className={`max-w-[85%] rounded-lg px-3.5 py-2 text-sm break-words whitespace-pre-wrap ${colors}`}
       >
         {message.content}
       </p>
-      <p className="mt-1 px-1 text-xs text-stone-500">
+      <p className="text-muted mt-1 px-1 text-xs">
         {AUTHORS[message.role]} · {fullMoment(message.created_at)}
         {message.model && ` · ${message.model}`}
       </p>
+      {message.sources && <Sources sources={message.sources} />}
     </li>
+  );
+}
+
+/** De onde o bot tirou a resposta. O cliente não vê: é para o atendente conferir. */
+function Sources({ sources }: { sources: NonNullable<MessageItem["sources"]> }) {
+  const titles = [...new Set(sources.map((source) => source.title))].join(", ");
+  return (
+    <details className="mt-1 max-w-[85%] px-1 text-xs">
+      <summary className="text-accent">Fonte: {titles}</summary>
+      <ul className="border-line mt-2 space-y-3 border-l pl-3">
+        {sources.map((source, index) => (
+          <li key={index} className="text-muted whitespace-pre-wrap">
+            {source.content}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

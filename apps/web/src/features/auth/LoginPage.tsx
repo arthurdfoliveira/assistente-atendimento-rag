@@ -2,10 +2,11 @@ import { useState, type SubmitEvent } from "react";
 
 import { errorMessage } from "../../api/client";
 import { Button, ErrorNotice } from "../../components/ui";
+import { Logo } from "../brand/brand";
 import { useLogin } from "./session";
 
 const FIELD =
-  "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base focus:border-brand-600";
+  "mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-base focus:border-accent outline-none";
 
 export function LoginPage() {
   const login = useLogin();
@@ -19,13 +20,11 @@ export function LoginPage() {
 
   return (
     <main className="grid min-h-dvh place-items-center p-4">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-sm space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
-      >
+      <form onSubmit={submit} className="w-full max-w-sm space-y-5">
         <div>
-          <h1 className="text-xl font-semibold">Painel de atendimento</h1>
-          <p className="mt-1 text-sm text-stone-500">Entre para ver conversas e documentos.</p>
+          <Logo className="mb-6 size-14" />
+          <h1 className="font-display text-2xl">Painel de atendimento</h1>
+          <p className="text-muted mt-1 text-sm">Entre para ver conversas e documentos.</p>
         </div>
 
         {login.isError && <ErrorNotice>{errorMessage(login.error)}</ErrorNotice>}

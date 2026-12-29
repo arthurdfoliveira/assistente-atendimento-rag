@@ -2,7 +2,7 @@ import { LoaderCircle, Trash2, Upload } from "lucide-react";
 import { useRef, type ChangeEvent } from "react";
 
 import { errorMessage } from "../../api/client";
-import { Badge, Button, Empty, ErrorNotice, Loading } from "../../components/ui";
+import { Badge, Button, Empty, ErrorNotice, Loading, Page } from "../../components/ui";
 import { fullMoment } from "../../lib/format";
 import { useDeleteDocument, useDocuments, useUploadDocument, type DocumentItem } from "./queries";
 
@@ -28,17 +28,11 @@ export function DocumentsPage() {
 
   const error = upload.error ?? remove.error ?? documents.error;
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-4xl space-y-4 p-4 md:p-8">
-        {/* relative: prende o campo escondido aqui, senão ele estica a página inteira */}
-        <header className="relative flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-semibold">Documentos</h1>
-            <p className="text-sm text-stone-500">
-              É daqui que o bot tira as respostas. PDF, .md ou .txt, até {MAX_BYTES / 1024 / 1024}{" "}
-              MB.
-            </p>
-          </div>
+    <Page
+      title="Documentos"
+      description={`É daqui que o bot tira as respostas. PDF, .md ou .txt, até ${MAX_BYTES / 1024 / 1024} MB.`}
+      action={
+        <>
           <input
             ref={input}
             type="file"
@@ -52,52 +46,49 @@ export function DocumentsPage() {
             <Upload className="size-4" aria-hidden />
             {upload.isPending ? "Enviando…" : "Enviar documento"}
           </Button>
-        </header>
-
-        {error && <ErrorNotice>{errorMessage(error)}</ErrorNotice>}
-
-        <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-          {documents.isPending && <Loading />}
-          {documents.data?.length === 0 && (
-            <Empty title="Nenhum documento">Sem documentos, o bot não tem o que responder.</Empty>
-          )}
-          <ul className="divide-y divide-stone-100">
-            {documents.data?.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{item.title}</p>
-                  <p className="truncate text-sm text-stone-500">
-                    {item.filename} · {fullMoment(item.created_at)}
-                    {item.status === "ready" &&
-                      ` · ${item.chunks} ${item.chunks === 1 ? "trecho" : "trechos"}`}
-                  </p>
-                  {item.error && <p className="mt-1 text-sm text-red-700">{item.error}</p>}
-                </div>
-                <DocumentStatus status={item.status} />
-                {item.managed ? (
-                  <span
-                    title="Vem da pasta seed/ do projeto e só muda por lá"
-                    className="w-9 text-center text-xs text-stone-400"
-                  >
-                    seed
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label={`Apagar ${item.title}`}
-                    onClick={() => confirmRemoval(item)}
-                    disabled={remove.isPending}
-                    className="rounded-lg p-2 text-stone-500 transition hover:bg-red-50 hover:text-red-700"
-                  >
-                    <Trash2 className="size-5" aria-hidden />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      {error && <ErrorNotice>{errorMessage(error)}</ErrorNotice>}
+      {documents.isPending && <Loading />}
+      {documents.data?.length === 0 && (
+        <Empty title="Nenhum documento">Sem documentos, o bot não tem o que responder.</Empty>
+      )}
+      <ul className="divide-line divide-y">
+        {documents.data?.map((item) => (
+          <li key={item.id} className="flex items-center gap-3 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{item.title}</p>
+              <p className="text-muted truncate text-sm">
+                {item.filename} · {fullMoment(item.created_at)}
+                {item.status === "ready" &&
+                  ` · ${item.chunks} ${item.chunks === 1 ? "trecho" : "trechos"}`}
+              </p>
+              {item.error && <p className="text-bad mt-1 text-sm">{item.error}</p>}
+            </div>
+            <DocumentStatus status={item.status} />
+            {item.managed ? (
+              <span
+                title="Vem da pasta seed/ do projeto e só muda por lá"
+                className="text-muted w-9 text-center text-xs"
+              >
+                seed
+              </span>
+            ) : (
+              <button
+                type="button"
+                aria-label={`Apagar ${item.title}`}
+                onClick={() => confirmRemoval(item)}
+                disabled={remove.isPending}
+                className="text-muted hover:bg-raised hover:text-bad rounded-lg p-2 transition"
+              >
+                <Trash2 className="size-5" aria-hidden />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Page>
   );
 }
 
