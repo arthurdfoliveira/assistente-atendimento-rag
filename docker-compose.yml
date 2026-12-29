@@ -40,8 +40,6 @@ services:
       REDIS_URL: redis://redis:6379/0
     volumes:
       - ./apps/api/app:/app/app
-      # O modelo de embedding (130 MB) é baixado uma vez só
-      - embedding-cache:/app/.cache/fastembed
     healthcheck:
       # Lê só o sinal de vida que o arq grava no Redis. O `arq --check` importa o app
       # inteiro, com IA e embeddings, e passa do tempo limite.
@@ -49,8 +47,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      # Na primeira vez, baixa o modelo antes de começar
-      start_period: 120s
+      start_period: 60s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -120,4 +117,3 @@ services:
 
 volumes:
   postgres-data:
-  embedding-cache:

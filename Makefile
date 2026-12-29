@@ -8,6 +8,8 @@ UV := cd $(API_DIR) && uv run
 WEB_DIR := apps/web
 NPM := cd $(WEB_DIR) && npm run --silent
 NICHO ?= academia
+# Qual banco e quais chaves usar: ENV_FILE=.env.producao fala com o que está no ar
+ENV_FILE ?= .env
 # Sem o anúncio que o PydanticAI imprime na primeira execução
 export PYDANTIC_AI_NO_BANNER := 1
 
@@ -71,30 +73,30 @@ fmt: ## Formata e corrige o que der automaticamente
 	$(NPM) format
 
 migrate: db ## Aplica as migrations no banco local
-	cd $(API_DIR) && uv run --env-file ../../.env alembic upgrade head
+	cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) alembic upgrade head
 
 migration: db ## Cria uma migration pela diferença entre modelos e banco (uso: make migration m="descrição")
 	@test -n "$(m)" || (echo 'Uso: make migration m="descrição"' && exit 1)
-	cd $(API_DIR) && uv run --env-file ../../.env alembic revision --autogenerate -m "$(m)"
+	cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) alembic revision --autogenerate -m "$(m)"
 	@echo "Revise o arquivo gerado antes de aplicar: o autogenerate não enxerga tudo."
 
 seed: migrate ## Carrega o negócio e os documentos no banco (uso: make seed ou make seed NICHO=academia)
-	cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.seed ../../seed/$(NICHO)
+	cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) python -m scripts.seed ../../seed/$(NICHO)
 
 busca: db ## Mostra o que a busca encontra (uso: make busca Q="tem estacionamento?")
 	@test -n "$(Q)" || (echo 'Uso: make busca Q="tem estacionamento?"' && exit 1)
-	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.search "$(Q)"
+	@cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) python -m scripts.search "$(Q)"
 
 eval-busca: db ## Mede a busca com as perguntas dos evals (sem LLM, de graça)
-	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.eval_search ../../evals/perguntas.yaml ../../evals/busca.yaml
+	@cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) python -m scripts.eval_search ../../evals/perguntas.yaml ../../evals/busca.yaml
 
 conversa: db ## Conversa com o bot no terminal, sem Telegram (gasta a cota do LLM)
-	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.chat
+	@cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) python -m scripts.chat
 
 EVALS := $(addprefix ../../evals/,$(addsuffix .yaml,novas perguntas conversas ataques))
 
 evals: db ## Avalia o agente com o LLM real (uso: make evals, make evals TAGS=planos, make evals SALVAR=1)
-	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.run_evals $(EVALS) --tags "$(TAGS)" \
+	@cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) python -m scripts.run_evals $(EVALS) --tags "$(TAGS)" \
 		--respostas ../../.cache/evals/respostas.md $(if $(SALVAR),--salvar ../../evals/resultados) $(if $(RESUMO),--resumo "$(RESUMO)")
 
 evals-readme: ## Põe no README a nota de uma rodada (uso: make evals-readme RESULTADO=evals/resultados/2026-12-28.json)
@@ -109,12 +111,12 @@ atendimentos: db ## Lista quem está esperando um atendente
 
 usuario: migrate ## Cria ou troca a senha de um usuário do painel (uso: make usuario EMAIL=voce@exemplo.com)
 	@test -n "$(EMAIL)" || (echo 'Uso: make usuario EMAIL=voce@exemplo.com' && exit 1)
-	@cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.create_user "$(EMAIL)"
+	@cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) python -m scripts.create_user "$(EMAIL)"
 
 telegram-webhook: env ## Registra o webhook no Telegram (uso: make telegram-webhook URL=https://...)
 	@test -n "$(URL)" || (echo "Uso: make telegram-webhook URL=https://xxxx.trycloudflare.com" && exit 1)
-	cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.set_telegram_webhook "$(URL)"
+	cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) python -m scripts.set_telegram_webhook "$(URL)"
 
 whatsapp-sandbox: env ## Liga o WhatsApp de testes da 360dialog (uso: make whatsapp-sandbox URL=https://...)
 	@test -n "$(URL)" || (echo "Uso: make whatsapp-sandbox URL=https://xxxx.trycloudflare.com" && exit 1)
-	cd $(API_DIR) && uv run --env-file ../../.env python -m scripts.set_whatsapp_sandbox_webhook "$(URL)"
+	cd $(API_DIR) && uv run --env-file ../../$(ENV_FILE) python -m scripts.set_whatsapp_sandbox_webhook "$(URL)"
