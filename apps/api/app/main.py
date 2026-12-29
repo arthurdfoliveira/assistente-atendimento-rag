@@ -4,6 +4,7 @@
 recebida. Os testes usam isso para criar apps isolados, sem estado global.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -13,7 +14,7 @@ from pydantic import BaseModel
 
 from app.bootstrap import build_channels, open_queue
 from app.core.config import Settings, get_settings
-from app.core.database import create_engine, create_session_factory
+from app.core.database import create_engine, create_session_factory, migrate
 from app.core.logging import configure_logging
 from app.core.telemetry import configure_telemetry
 from app.queue.arq import create_redis
@@ -33,6 +34,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_engine(settings.database_url)
     redis = create_redis(settings.redis_url)
     try:
+        if settings.migrate_on_start:
+            await asyncio.to_thread(migrate, settings.database_url)
         async with httpx2.AsyncClient(timeout=10) as http:
             channels = build_channels(settings, http)
             async with open_queue(settings, channels, redis) as queue:
@@ -65,6 +68,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for module in (webhooks, chat, auth, documents, conversations, attendance, bookings, bot):
         app.include_router(module.router)
 
+    # HEAD: é o que os serviços que vigiam se o site está no ar costumam usar
+    @app.head("/health", include_in_schema=False)
     @app.get("/health", response_model=HealthResponse, tags=["infra"])
     async def health() -> HealthResponse:
         """Responde se o processo está de pé. Não toca em banco nem Redis."""

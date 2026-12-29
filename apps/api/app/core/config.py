@@ -7,6 +7,7 @@ os testes conseguem criar o app com a configuração que quiserem.
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -33,6 +34,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://app:app@localhost:5432/app"
     redis_url: str = "redis://localhost:6379/0"
     queue_backend: Literal["arq", "inprocess"] = "arq"
+    # A hospedagem gratuita não roda um comando antes do deploy: a própria API atualiza o
+    # banco ao iniciar. Só com uma cópia da API no ar, para duas não migrarem juntas.
+    migrate_on_start: bool = False
+    # Apaga conversas e reservas antigas. Zero: guarda para sempre
+    retention_days: int = Field(default=0, ge=0)
 
     # Assina a sessão do painel. `make env` gera um; quem souber este valor entra sem senha.
     jwt_secret: SecretStr | None = None
@@ -53,7 +59,7 @@ class Settings(BaseSettings):
     whatsapp_sandbox_key: SecretStr | None = None
 
     # Onde guardar o modelo de embedding baixado (uns 130 MB, uma vez só)
-    embedding_cache_dir: str = ".cache/fastembed"
+    embedding_cache_dir: str = ".cache/embeddings"
 
     # LLM: cadeia de modelos gratuitos, separados por vírgula (ADR 001)
     llm_models: str = DEFAULT_LLM_MODELS
@@ -71,6 +77,11 @@ class Settings(BaseSettings):
 
     # Acompanhamento no Logfire. Vazio: nada é enviado
     logfire_token: SecretStr | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def accept_provider_url(cls, value: str) -> str:
+        return to_asyncpg(value)
 
     @field_validator("llm_models", mode="before")
     @classmethod
@@ -100,6 +111,22 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+
+def to_asyncpg(url: str) -> str:
+    """Aceita o endereço como o provedor do banco mostra, para copiar e colar sem editar."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("postgres", "postgresql"):
+        return url
+    options = dict(parse_qsl(parts.query))
+    # O asyncpg chama de `ssl` e não conhece `channel_binding`
+    options.pop("channel_binding", None)
+    if ssl := options.pop("sslmode", None):
+        options["ssl"] = ssl
+    # O endereço com "-pooler" divide conexões entre clientes, e os comandos que o asyncpg
+    # deixa preparados na conexão se perderiam. Uma API só não precisa dele.
+    host = parts.netloc.replace("-pooler.", ".") if "neon.tech" in parts.netloc else parts.netloc
+    return urlunsplit(("postgresql+asyncpg", host, parts.path, urlencode(options), ""))
 
 
 @lru_cache

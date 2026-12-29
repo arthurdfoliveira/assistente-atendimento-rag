@@ -134,3 +134,14 @@ async def test_redis_fora_do_ar_vira_erro_conhecido() -> None:
             with pytest.raises(QueueUnavailableError):
                 await ArqQueue(redis).enqueue(make_message())
         await redis.aclose()
+
+
+async def test_conexao_derrubada_pelo_redis_nao_vira_erro(redis_url: str) -> None:
+    redis, other = create_redis(redis_url), create_redis(redis_url)
+    await redis.set("a", "1")
+    # É o que o Redis gratuito faz com quem fica parado
+    await other.execute_command("CLIENT", "KILL", "TYPE", "normal", "SKIPME", "yes")  # type: ignore[no-untyped-call]
+
+    assert await redis.get("a") == b"1"
+    await redis.aclose()
+    await other.aclose()

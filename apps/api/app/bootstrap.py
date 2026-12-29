@@ -24,10 +24,10 @@ from app.core.database import create_engine, create_session_factory
 from app.queue.arq import ArqQueue
 from app.queue.base import TaskQueue
 from app.queue.inprocess import InProcessQueue
-from app.rag.embeddings import Embedder, FastEmbedder
+from app.rag.embeddings import Embedder, LocalEmbedder
 from app.rag.ingestion import DocumentIngestor
 from app.rag.search import DocumentSearch
-from app.services import slots
+from app.services import retention, slots
 from app.services.answering import AgentResponder
 from app.services.documents import DocumentProcessor
 from app.services.messages import MessageProcessor
@@ -65,7 +65,7 @@ def build_channels(settings: Settings, http: httpx2.AsyncClient) -> dict[str, Ch
 
 async def build_embedder(settings: Settings) -> Embedder:
     # Carregar o modelo leva segundos: em outra thread, o processo continua respondendo
-    return await asyncio.to_thread(FastEmbedder, settings.embedding_cache_dir)
+    return await asyncio.to_thread(LocalEmbedder, settings.embedding_cache_dir)
 
 
 def build_responder(
@@ -88,7 +88,9 @@ async def open_processors(
 ) -> AsyncIterator[Processors]:
     engine = create_engine(settings.database_url)
     sessions = create_session_factory(engine)
-    agenda = asyncio.create_task(slots.keep_fresh(sessions, settings.tenant_slug))
+    chores = [asyncio.create_task(slots.keep_fresh(sessions, settings.tenant_slug))]
+    if settings.retention_days:
+        chores.append(asyncio.create_task(retention.keep_clean(sessions, settings.retention_days)))
     try:
         # Um modelo de embedding só, usado pela busca e pelos documentos
         embedder = await build_embedder(settings)
@@ -103,8 +105,9 @@ async def open_processors(
             documents=DocumentProcessor(sessions, DocumentIngestor(sessions, embedder)),
         )
     finally:
-        agenda.cancel()
-        await asyncio.gather(agenda, return_exceptions=True)
+        for chore in chores:
+            chore.cancel()
+        await asyncio.gather(*chores, return_exceptions=True)
         await engine.dispose()
 
 

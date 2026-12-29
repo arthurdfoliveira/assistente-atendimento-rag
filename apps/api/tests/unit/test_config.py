@@ -33,3 +33,19 @@ def test_segredo_preenchido_e_mantido() -> None:
 
     assert settings.telegram_bot_token is not None
     assert settings.telegram_bot_token.get_secret_value() == "123:abc"
+
+
+@pytest.mark.parametrize(
+    ("pasted", "expected"),
+    [
+        (
+            "postgresql://ana:s3nha%21@ep-um-pooler.us-east-1.aws.neon.tech/db"
+            "?sslmode=require&channel_binding=require",
+            "postgresql+asyncpg://ana:s3nha%21@ep-um.us-east-1.aws.neon.tech/db?ssl=require",
+        ),
+        ("postgres://a:b@outro-pooler.com/db", "postgresql+asyncpg://a:b@outro-pooler.com/db"),
+        ("postgresql+asyncpg://a:b@x:5432/db", "postgresql+asyncpg://a:b@x:5432/db"),
+    ],
+)
+def test_aceita_o_endereco_do_banco_como_o_provedor_mostra(pasted: str, expected: str) -> None:
+    assert Settings(database_url=pasted).database_url == expected

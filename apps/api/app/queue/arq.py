@@ -6,6 +6,9 @@ from typing import Any
 
 from arq import ArqRedis
 from redis.asyncio import ConnectionPool
+from redis.asyncio.retry import Retry
+from redis.backoff import NoBackoff
+from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import RedisError
 
 from app.channels.base import IncomingMessage
@@ -30,7 +33,16 @@ def deserialize(data: bytes) -> dict[str, Any]:
 def create_redis(redis_url: str) -> ArqRedis:
     # Conecta só no primeiro uso, então a API sobe mesmo com o Redis fora. Os
     # tempos são curtos porque o canal está esperando a resposta do webhook.
-    pool = ConnectionPool.from_url(redis_url, socket_connect_timeout=2, socket_timeout=5)
+    # O Redis gratuito derruba conexões paradas: sem tentar de novo, a primeira mensagem
+    # depois de um tempo quieto daria erro.
+    pool = ConnectionPool.from_url(
+        redis_url,
+        socket_connect_timeout=2,
+        socket_timeout=5,
+        health_check_interval=30,
+        retry=Retry(NoBackoff(), 1),
+        retry_on_error=[RedisConnectionError],
+    )
     return ArqRedis(pool, job_serializer=serialize, job_deserializer=deserialize)
 
 

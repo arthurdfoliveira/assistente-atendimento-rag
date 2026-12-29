@@ -1,5 +1,9 @@
 """Conexão assíncrona com o Postgres."""
 
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -20,3 +24,10 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
     # expire_on_commit=False: por padrão, ler um atributo depois do commit dispara
     # uma consulta escondida, e isso não funciona em código async.
     return async_sessionmaker(engine, expire_on_commit=False)
+
+
+def migrate(database_url: str) -> None:
+    """Aplica as migrations que faltam. Chame em outra thread: o Alembic abre o próprio laço."""
+    config = Config(Path(__file__).parents[2] / "alembic.ini")
+    config.attributes["database_url"] = database_url
+    command.upgrade(config, "head")

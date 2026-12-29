@@ -144,6 +144,9 @@ async def read_chat(
 
 
 def _network(request: Request, settings: Settings) -> str:
+    # Só a quantidade, nunca os endereços: é o que ajuda a acertar TRUSTED_PROXIES no deploy
+    hops = request.headers.get("x-forwarded-for", "").count(",") + 1
+    logger.info("X-Forwarded-For com %d endereço(s)", hops)
     address = client_address(
         request.client.host if request.client else "desconhecido",
         request.headers.get("x-forwarded-for"),
