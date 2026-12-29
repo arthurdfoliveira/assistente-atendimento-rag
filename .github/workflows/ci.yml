@@ -102,6 +102,13 @@ jobs:
         working-directory: apps/api
         run: uv sync --locked
 
+      # A chave muda só quando o código que escolhe o modelo muda
+      - name: Guardar o modelo de embedding entre execuções
+        uses: actions/cache@v6
+        with:
+          path: apps/api/.cache/embeddings
+          key: embeddings-${{ hashFiles('apps/api/app/rag/embeddings.py', 'apps/api/app/rag/tokenizer.py') }}
+
       # O runner já tem Docker: o testcontainers sobe o Postgres sozinho
       - name: Testes de integração
         run: make test-integration
