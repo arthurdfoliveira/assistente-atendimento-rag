@@ -434,4 +434,4 @@ limites devem ser reconferidos na sessão 14.
 ## Verificações pendentes
 
 - Cotas atuais dos provedores de LLM: ao criar as contas.
-- `TRUSTED_PROXIES` com o site no ar (docs/deploy.md, passo 8).
+- Nenhuma no momento.

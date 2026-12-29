@@ -518,7 +518,7 @@ números não pega isso.
 
 ---
 
-## Sessão 14 (Dia 14): 2026-12-29 (em andamento)
+## Sessão 14 (Dia 14): 2026-12-29 (concluída)
 
 ### Feito
 
@@ -530,10 +530,19 @@ números não pega isso.
 - `render.yaml`, `apps/web/vercel.json` e o guia `docs/deploy.md`.
 - Render simulado aqui (512 MB, 0,1 de CPU): respondeu certo, sem estourar a memória.
 
-### Falta
+- **No ar, a custo zero:**
+  - chat: https://assistente-atendimento-rag.vercel.app/chat
+  - painel: https://assistente-atendimento-rag.vercel.app/painel
+  - API: https://assistente-atendimento-api.onrender.com/health
+- Chat, login do painel e Telegram conferidos no ar. O bot não depende mais do túnel nem do
+  computador ligado. `TRUSTED_PROXIES` medido: 4.
 
-- Criar as contas e publicar: `docs/deploy.md`.
-- Conferir no ar: chat, painel, Telegram e o limite por IP (`TRUSTED_PROXIES`).
+### Para lembrar
+
+- O Telegram aponta para o servidor. `make telegram-webhook` com a URL de um túnel tira o bot
+  do ar para o público: para testar mudanças, use o chat local ou `make conversa`.
+- O chat público e os testes na sua máquina dividem a mesma cota gratuita de IA.
+- O WhatsApp fica desligado no servidor, com os envios guardados para o vídeo.
 
 ---
 
@@ -662,7 +671,7 @@ insiste sozinho por até uns 7 minutos: deixe rodando até aparecer essa linha.
 Abra o Claude Code na pasta do projeto e envie:
 
 ```
-Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 14 do docs/plano.md. Proponha o plano do dia antes de implementar.
+Leia CLAUDE.md e docs/progresso.md. Hoje é o Dia 15 do docs/plano.md. Proponha o plano do dia antes de implementar.
 ```
 
 ### Se algo der errado

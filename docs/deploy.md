@@ -115,9 +115,12 @@ Entre o visitante e a API ficam a Vercel e o Render, e cada um anota de quem rec
 `TRUSTED_PROXIES` diz quantas dessas anotações, contando do fim, são confiáveis. Enquanto ela
 não é preenchida, todos os visitantes dividem o mesmo limite por IP.
 
+Medido em 2026-12-29: **4**, já configurado no `render.yaml`. Se a hospedagem mudar, meça de
+novo:
+
 1. Faça uma pergunta no chat do site.
-2. No Render, em **Logs**, procure `X-Forwarded-For com N endereço(s)`.
-3. Em **Environment**, crie `TRUSTED_PROXIES` com esse N.
+2. No Render, em **Logs**, busque `Forwarded` e veja o N de `X-Forwarded-For com N endereço(s)`.
+3. Troque o valor no `render.yaml` e envie ao GitHub.
 
 Quem chama a API direto pelo endereço do Render, sem passar pelo site, consegue inventar o IP.
 O limite total do dia continua valendo para essa pessoa.
