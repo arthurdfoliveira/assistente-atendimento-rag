@@ -29,6 +29,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage
 
+from app.agent.dates import unanswered_day, without_right_days, wrong_days
 from app.agent.grounding import find_benefits, unsupported_benefits, unsupported_figures
 from app.agent.prompt import build_instructions, describe_moment, leaks_instructions
 from app.core.moments import WEEKDAYS, weekday_name
@@ -179,6 +180,7 @@ class Deps:
     searches: int = 0
     refusal_questioned: bool = False
     wording_questioned: bool = False
+    day_questioned: bool = False
     slots: list[SlotView] = field(default_factory=list)
     bookings: list[BookingView] | None = None
     # O que a agenda respondeu: também vale como fonte dos números
@@ -262,7 +264,9 @@ agent: Agent[Deps, Output] = Agent(
 def instructions(ctx: RunContext[Deps]) -> str:
     deps = ctx.deps
     pending = deps.pending.summary if deps.pending else None
-    return build_instructions(deps.business, deps.now, deps.resources, pending)
+    return build_instructions(
+        deps.business, deps.now, deps.resources, pending, question=deps.customer_texts[-1]
+    )
 
 
 async def _while_searches_last(
@@ -431,11 +435,32 @@ def check_grounding(ctx: RunContext[Deps], draft: Output) -> Output:
             " Se nenhum responde, use not_found.",
         )
 
+    today = deps.now.date()
+    if wrong := wrong_days(draft.text, today):
+        raise _redo(
+            "data trocada",
+            f"Data errada: {'; '.join(wrong)}. Confira se a informação vale para esse dia e"
+            " corrija. Se precisar, procure de novo pelo dia da semana.",
+        )
+
+    if (
+        draft.kind == "answer"
+        and not deps.day_questioned
+        and (asked := unanswered_day(deps.customer_texts[-1], draft.text, today))
+    ):
+        # Uma vez só: "amanhã eu passo aí, abre cedo?" pode ter resposta boa sem a data
+        deps.day_questioned = True
+        raise _redo(
+            "dia não conferido",
+            f"O cliente falou de {asked}. Confira se a informação vale para esse dia, procurando"
+            f' de novo se precisar, e escreva a data assim: "{asked}".',
+        )
+
     # Vale também para "chat" e "not_found": sem isso, bastaria o modelo errar o tipo
     # para uma informação sem fonte passar.
     moment = " ".join(describe_moment(deps.now).values())
     invented = unsupported_figures(
-        draft.text,
+        without_right_days(draft.text, today),
         sources=[*(hit.content for hit in cited), *deps.agenda_texts],
         conversation=[*deps.customer_texts, moment],
     )

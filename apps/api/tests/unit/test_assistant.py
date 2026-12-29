@@ -639,3 +639,26 @@ async def test_porcentagem_sai_sem_espaco() -> None:
     reply = await Assistant(llm.model).reply("tem multa?", (), BUSINESS, fees, FakeAgenda(), NOW)
 
     assert reply.text.startswith("A multa é de 10%.")
+
+
+async def test_amanha_com_a_data_de_outro_dia_e_refeito() -> None:
+    # NOW é 04/01, segunda-feira. O 5 não está em trecho nenhum, e mesmo assim pode
+    right = draft("answer", "Amanhã, terça-feira, 05/01, abre às 9h.", 2)
+    llm = FakeLLM(SEARCH, draft("answer", "Amanhã, dia 9, abre às 9h.", 2), right)
+
+    reply = await ask(llm, "vai abrir amanhã?")
+
+    assert reply.text == right["text"]
+    assert "amanhã é terça-feira, 05/01" in llm.complaints
+    assert llm.instructions and "amanhã é terça-feira 05/01" in llm.instructions
+    assert '"amanhã" é terça-feira, 5 de janeiro' in llm.instructions
+
+
+async def test_dia_perguntado_e_conferido_uma_vez() -> None:
+    llm = FakeLLM(SEARCH, draft("answer", "Abre às 9h.", 2))
+
+    reply = await ask(llm, "vai abrir amanhã?")
+
+    # Insistir não derruba uma resposta que pode estar certa
+    assert reply.text == "Abre às 9h."
+    assert "amanhã, terça-feira, 05/01" in llm.complaints

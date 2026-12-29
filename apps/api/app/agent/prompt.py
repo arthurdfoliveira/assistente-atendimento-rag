@@ -8,6 +8,7 @@ import re
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
+from app.agent.dates import long_date, mentioned_days
 from app.core.moments import weekday_name
 from app.core.text import normalize
 from app.schemas.business import BusinessConfig
@@ -19,6 +20,9 @@ Tom: {tone}
 
 Agora são {time} de {weekday}, {date}.
 Próximos dias: {calendar}.
+Quando o cliente disser "hoje", "amanhã" ou um dia da semana, veja a data nessa lista antes \
+de procurar. Na resposta sobre hoje ou amanhã, escreva também a data, como "amanhã, {tomorrow}". \
+Uma data citada antes na conversa não é a de amanhã.
 
 # Como responder
 - Antes de falar qualquer coisa sobre o negócio, use search_documents. Procure de novo \
@@ -56,7 +60,7 @@ números da lista são internos: não os mostre ao cliente.
 - Para cancelar, use my_bookings e depois propose_cancellation. Para trocar de horário, \
 cancele o atual e agende outro.
 - Nunca escreva que algo foi agendado ou cancelado: quem avisa é o sistema.
-{pending}
+{pending}{days}
 # Atendente
 Use call_human quando o cliente:
 - pedir para falar com uma pessoa;
@@ -94,7 +98,14 @@ Há um pedido esperando confirmação: {summary}. Se a mensagem atual concordar 
 mudar de ideia ou pedir outra coisa, não confirme.
 """
 
+# Resolver a data antes é melhor do que corrigir a resposta depois. Os dois jeitos de
+# procurar importam: "quinta-feira" acha o horário comum, e "31 de dezembro", a exceção
+DAYS = """
+Nesta mensagem, {days}. Procure por "{query}": uma data especial vale mais que o dia da semana.
+"""
+
 CALENDAR_DAYS = 14
+RELATIVE_NAMES = {1: "amanhã é ", 2: "depois de amanhã é "}
 
 
 def build_instructions(
@@ -102,18 +113,30 @@ def build_instructions(
     now: datetime,
     resources: Sequence[tuple[str, str, str]] = (),
     pending: str | None = None,
+    question: str = "",
 ) -> str:
+    mentioned = mentioned_days(question, now.date())
     days = [now + timedelta(days=offset) for offset in range(1, CALENDAR_DAYS + 1)]
     return TEMPLATE.format(
         name=business.name,
         description=business.description,
         tone=business.tone,
         # Com a lista pronta, o modelo não precisa calcular que dia é "terça que vem"
-        calendar=", ".join(f"{weekday_name(day)} {day:%d/%m}" for day in days),
+        calendar=", ".join(
+            f"{RELATIVE_NAMES.get(offset, '')}{weekday_name(day)} {day:%d/%m}"
+            for offset, day in enumerate(days, start=1)
+        ),
+        tomorrow=f"{weekday_name(days[0])}, {days[0]:%d/%m}",
         last_day=f"{days[-1]:%d/%m/%Y}",
         resources="\n".join(f"- {name} ({kind}): {about}" for name, kind, about in resources)
         or "- nada no momento",
         pending=PENDING.format(summary=pending) if pending else "",
+        days=DAYS.format(
+            days=" e ".join(f'"{name}" é {long_date(day)}' for name, day in mentioned.items()),
+            query=" e ".join(long_date(day) for day in mentioned.values()),
+        )
+        if mentioned
+        else "",
         **describe_moment(now),
     )
 
