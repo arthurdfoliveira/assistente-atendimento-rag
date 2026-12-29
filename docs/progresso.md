@@ -518,6 +518,25 @@ números não pega isso.
 
 ---
 
+## Sessão 14 (Dia 14): 2026-12-29 (em andamento)
+
+### Feito
+
+- Memória da API de 676 MB para cerca de 360 MB, com o mesmo modelo e os mesmos trechos.
+- Imagem de produção: modelo incluído, banco atualizado ao iniciar, porta escolhida pela
+  hospedagem. Endereço do Neon aceito como ele mostra.
+- Conversas e reservas antigas apagadas sozinhas (`RETENTION_DAYS`).
+- Chat avisa quando o servidor está acordando e abre sozinho.
+- `render.yaml`, `apps/web/vercel.json` e o guia `docs/deploy.md`.
+- Render simulado aqui (512 MB, 0,1 de CPU): respondeu certo, sem estourar a memória.
+
+### Falta
+
+- Criar as contas e publicar: `docs/deploy.md`.
+- Conferir no ar: chat, painel, Telegram e o limite por IP (`TRUSTED_PROXIES`).
+
+---
+
 ## Como retomar (depois de reiniciar o computador)
 
 Os passos 5 a 7 (túnel e webhook) só são necessários para testar o bot no

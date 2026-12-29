@@ -49,7 +49,7 @@ publicado: deploy, landing page explicando o projeto e demo funcionando.
 
 ## Restrições
 - Custo R$ 0: só planos gratuitos, inclusive o LLM (modelos gratuitos).
-- Embeddings locais (fastembed), sem API paga.
+- Embeddings locais (onnxruntime), sem API paga.
 - Provedor e modelo de LLM configuráveis por variável de ambiente, para
   trocar de provedor gratuito sem mudar código.
 - Testes automatizados nunca chamam LLM real.

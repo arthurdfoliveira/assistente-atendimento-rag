@@ -19,7 +19,7 @@ loja, a meta é trocar só os documentos e a configuração, sem mexer no códig
 | --- | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic | |
 | Agente | PydanticAI com uma cadeia de modelos gratuitos (Gemini e Groq) | |
-| Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com fastembed, busca híbrida | |
+| Dados | Postgres com pgvector, SQLAlchemy, Alembic, fila com Redis e arq, embeddings locais com onnxruntime, busca híbrida | |
 | Canais | Telegram, chat web e WhatsApp (em ambiente de testes) | |
 | Web | Painel em React 19, TypeScript, Vite, Tailwind e TanStack Query | Landing page |
 | Qualidade | pytest, testcontainers, ruff, mypy strict, GitHub Actions, evals sob demanda | |

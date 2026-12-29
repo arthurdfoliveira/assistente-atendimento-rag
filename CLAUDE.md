@@ -19,6 +19,7 @@
 - make usuario EMAIL=... → usuário do painel (http://localhost:5173/painel)
 - make tipos  → gera os tipos do front; rode ao mudar rota ou schema da API
 - make lint   → ruff + mypy (api), eslint + tsc (web)
+- ENV_FILE=.env.producao antes de make seed/usuario → fala com o que está no ar (docs/deploy.md)
 - make evals  → roda evals/ contra o agente (sob demanda, nunca no push); SALVAR=1 guarda a nota
 
 ## Arquitetura
@@ -45,7 +46,7 @@
 
 ## Custo: R$ 0
 - Só planos gratuitos. Não sugira serviço ou modelo pago.
-- Embeddings locais com fastembed. Provedor e modelo de LLM via variável de ambiente.
+- Embeddings locais (app/rag/embeddings.py, com onnxruntime). Provedor e modelo de LLM via variável de ambiente.
 - Testes nunca chamam LLM real: use TestModel/FunctionModel do PydanticAI.
 - Evals só sob demanda (make evals ou workflow manual), nunca em push/PR.
 

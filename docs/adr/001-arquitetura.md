@@ -169,6 +169,9 @@ modelo de 384 dimensões só exige rodar o seed de novo, porque o nome do modelo
 faz parte da impressão digital de cada documento; outra dimensão exige também uma
 migration.
 
+**Revisão na sessão 14:** o modelo continua, mas roda direto no onnxruntime, sem o fastembed
+(motivo na decisão 10).
+
 **Revisão na sessão 4 (2026-12-23):** medimos antes de adotar.
 
 | Modelo | Memória do processo | 1º lugar | Entre os 3 primeiros |
@@ -367,7 +370,7 @@ rodada relevante.
 ### 10. Hospedagem gratuita
 
 **Decisão:**
-- **API e worker em processo:** web service gratuito do Render (ou Koyeb).
+- **API e worker em processo:** web service gratuito do Render.
 - **Banco:** Neon (pgvector incluído; a computação suspende e acorda na
   conexão).
 - **Rate limit:** Upstash Redis.
@@ -396,6 +399,26 @@ limites devem ser reconferidos na sessão 14.
 - **O texto das conversas não é enviado.** Perde-se a leitura da conversa no Logfire, mas ela
   já está no painel, e dado pessoal não vai para um terceiro.
 
+**Revisão na sessão 14 (deploy, 2026-12-29):**
+
+- **O fastembed saiu; o modelo é o mesmo.** O processo ocupava 676 MB, e o plano gratuito do
+  Render tem 512. Quase metade era a biblioteca que corta o texto em pedaços (288 MB). O
+  sentencepiece faz o mesmo corte com 50 MB, e o total caiu para cerca de 360 MB. Um teste
+  compara os dois cortes nos textos do projeto, e os trechos dos documentos não mudaram.
+- **O modelo vai dentro da imagem.** O plano gratuito apaga o disco a cada partida.
+- **A API atualiza o banco ao iniciar** (`MIGRATE_ON_START`), porque o plano gratuito não roda
+  um comando antes do deploy. Serve para uma cópia da API; com duas, voltaria a ser um passo
+  separado.
+- **Simulado antes de publicar**, com 512 MB e 0,1 de CPU: 127 s para iniciar com o banco
+  vazio, 372 MB depois de conversar, 377 MB lendo um documento de 110 KB.
+- **O site chama a API pelo próprio domínio** (a Vercel repassa `/api`): o cookie continua
+  sendo do mesmo site, e não é preciso liberar CORS.
+- **Uma visita a cada 10 minutos mantém a API acordada.** Cabe nas 750 horas do mês. Ela vai
+  em `/health`, que não toca no banco, para o Neon poder dormir. Se a API dormir mesmo
+  assim, o chat explica a espera e abre sozinho.
+- **Conversas somem 7 dias depois da última mensagem**, e a reserva, 7 dias depois do horário.
+- **Koyeb descartado:** o plano gratuito dele não está mais disponível para contas novas.
+
 ## Fixo, sem alternativa razoável
 
 - `tenant_id` em todas as tabelas, com um tenant em uso.
@@ -411,6 +434,4 @@ limites devem ser reconferidos na sessão 14.
 ## Verificações pendentes
 
 - Cotas atuais dos provedores de LLM: ao criar as contas.
-- Memória na hospedagem (o worker completo ocupou ~700 MB na sessão 6):
-  decidir antes da sessão 14.
-- Limites de Render/Koyeb, Neon, Upstash e Vercel: sessão 14.
+- `TRUSTED_PROXIES` com o site no ar (docs/deploy.md, passo 8).

@@ -63,7 +63,7 @@ O projeto inteiro custa R$ 0: só planos gratuitos, inclusive o LLM. Os limites 
 | --- | --- | --- |
 | API e agente | Python, FastAPI, PydanticAI | Grátis |
 | LLM | Cadeia de modelos gratuitos com tool-calling (`FallbackModel` do PydanticAI), definida por variável de ambiente: Gemini Flash-Lite, Groq, OpenRouter `:free` | Grátis |
-| Embeddings | fastembed (roda local na CPU) com `paraphrase-multilingual-MiniLM-L12-v2` (384 dimensões) | Grátis |
+| Embeddings | onnxruntime (roda local na CPU) com `paraphrase-multilingual-MiniLM-L12-v2` (384 dimensões) | Grátis |
 | Banco | PostgreSQL + pgvector (Docker local; Neon em produção) | Plano gratuito |
 | Fila | Redis + arq no Docker local; em produção, worker dentro do processo da API. Upstash só para rate limit | Plano gratuito |
 | Painel | React, TypeScript, Vite, Tailwind | Grátis |
@@ -135,7 +135,7 @@ assistente-atendimento-rag/
         └── negocio.yaml     # configuração do negócio e recursos (ADR 001)
 ```
 
-**CLAUDE.md:** o arquivo da raiz é a versão oficial (o Claude Code lê em toda sessão). Ele parte do modelo original deste plano e acrescenta duas seções: **Neutralidade de nicho** (nada de academia fora de `seed/` e da configuração do negócio, com um `grep` de checagem) e **Custo R$ 0** (só planos gratuitos, fastembed local, LLM por variável de ambiente, testes sem LLM real, evals só sob demanda). Não duplique o conteúdo aqui: edite o `CLAUDE.md`.
+**CLAUDE.md:** o arquivo da raiz é a versão oficial (o Claude Code lê em toda sessão). Ele parte do modelo original deste plano e acrescenta duas seções: **Neutralidade de nicho** (nada de academia fora de `seed/` e da configuração do negócio, com um `grep` de checagem) e **Custo R$ 0** (só planos gratuitos, embeddings locais, LLM por variável de ambiente, testes sem LLM real, evals só sob demanda). Não duplique o conteúdo aqui: edite o `CLAUDE.md`.
 
 ## Cronograma (~16 sessões)
 
@@ -156,7 +156,7 @@ São cerca de 16 sessões de trabalho, não necessariamente em dias seguidos: "D
 | 11 | Adaptador da WhatsApp Cloud API (número de teste) e canal de chat web | API da Meta, polling |
 | 12 | Evals: métrica de acerto, `make evals` e workflow manual no GitHub Actions | Avaliação de LLM |
 | 13 | Logfire: traces, tokens e latência por conversa; rate limit por sessão e IP | Observabilidade |
-| 14 | Deploy gratuito (Vercel + Render/Koyeb + Neon + Upstash, conforme ADR 001), retenção das conversas da demo e teste ponta a ponta | Deploy multi-serviço |
+| 14 | Deploy gratuito (Vercel + Render + Neon + Upstash, conforme ADR 001), retenção das conversas da demo e teste ponta a ponta | Deploy multi-serviço |
 | 15 | README, diagrama, vídeo de 60 s, post no LinkedIn | Comunicação técnica |
 | 16 | Landing page pública com chat de demonstração, vídeo, diagrama e seção sobre outros nichos | Produto e vitrine |
 
