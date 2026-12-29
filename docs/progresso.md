@@ -561,8 +561,8 @@ números não pega isso.
   configuração nova e para de responder.
 - Nesta publicação o Render não começou sozinho: foi preciso **Manual Deploy**. A opção
   "After CI Checks Pass" está certa. Hipótese: ele só publica se o **último** commit do envio
-  mexer em `apps/api` (o `rootDir` do render.yaml), e o último era só de documentos. Até
-  confirmar, deixar o commit da API por último.
+  mexer em `apps/api` (o `rootDir` do render.yaml), e o último era só de documentos. No
+  envio seguinte, com o commit da API por último, ele publicou sozinho. Manter essa ordem.
 
 ### Correção: "amanhã" com a data errada
 
