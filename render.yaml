@@ -1,0 +1,38 @@
+# A API no Render, no plano gratuito. O site fica na Vercel (apps/web/vercel.json).
+# Passo a passo: docs/deploy.md. Chaves nunca ficam aqui: `sync: false` pede no painel.
+services:
+  - type: web
+    name: assistente-atendimento-api
+    runtime: docker
+    plan: free
+    region: virginia
+    rootDir: apps/api
+    healthCheckPath: /health
+    # Só publica com o CI verde
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: APP_ENV
+        value: production
+      # O plano gratuito tem um processo só: a API também faz o trabalho do worker
+      - key: QUEUE_BACKEND
+        value: inprocess
+      - key: MIGRATE_ON_START
+        value: "true"
+      - key: RETENTION_DAYS
+        value: "7"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: LOGFIRE_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
