@@ -559,8 +559,17 @@ números não pega isso.
 - Mudança no formato do `negocio.yaml`: primeiro publicar a API, depois
   `make seed ENV_FILE=.env.producao`. Na ordem contrária, a API antiga não entende a
   configuração nova e para de responder.
-- Nesta publicação o Render não começou sozinho: foi preciso **Manual Deploy**. Conferir em
-  Settings se Auto-Deploy está em "After CI Checks Pass".
+- Nesta publicação o Render não começou sozinho: foi preciso **Manual Deploy**. A opção
+  "After CI Checks Pass" está certa. Hipótese: ele só publica se o **último** commit do envio
+  mexer em `apps/api` (o `rootDir` do render.yaml), e o último era só de documentos. Até
+  confirmar, deixar o commit da API por último.
+
+### Correção: "amanhã" com a data errada
+
+- No Telegram, em 29/12, o bot respondeu "amanhã, dia 31". Era a data da pergunta anterior.
+- Agora o código resolve hoje, amanhã e depois de amanhã antes de o modelo procurar, e barra
+  a resposta cuja data não bate com o calendário (`app/agent/dates.py`).
+- A conversa virou caso de eval: `conversa-amanha-depois-de-outra-data`.
 
 ---
 

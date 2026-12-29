@@ -80,6 +80,7 @@ Se o endereço tiver um final diferente, o de `apps/web/vercel.json` precisa ser
 do passo 5.
 
 Nos próximos envios ao GitHub, o Render publica sozinho, e só depois que os testes passam.
+Se ele não começar em alguns minutos, use **Manual Deploy > Deploy latest commit**.
 
 ## 5. Vercel (chat e painel)
 

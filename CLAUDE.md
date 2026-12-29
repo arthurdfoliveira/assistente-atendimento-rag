@@ -29,6 +29,7 @@
 - Webhook só valida e enfileira; o worker processa e responde.
 - O agente só acessa dados via tools, e app/agent/grounding.py confere fontes e números.
   Não afrouxe essa conferência para uma resposta passar.
+- "Hoje" e "amanhã" são resolvidos e conferidos por app/agent/dates.py, não pelo modelo.
 - Reserva e cancelamento: proposta em uma mensagem, confirmação em outra, garantidas
   por app/services/booking.py. O texto de "agendado" sai do sistema, nunca do LLM.
 - A fonte da resposta vai em Message.sources e só aparece no painel, nunca para o cliente.
