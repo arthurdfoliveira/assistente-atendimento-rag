@@ -28,6 +28,8 @@ export function useChat() {
     retryDelay: WAKE_MS,
     refetchInterval: (query) => {
       const data = query.state.data;
+      // Quem ainda não escreveu não tem o que receber: a página inicial fica sem consultas
+      if (data?.messages.length === 0 && sent.length === 0) return false;
       return data?.waiting || missingFrom(data, sent).some(isFresh) ? WAITING_MS : IDLE_MS;
     },
   });
@@ -59,12 +61,15 @@ export function useChat() {
   });
 
   const missing = missingFrom(state.data, sent);
+  const waiting = Boolean(state.data?.waiting) || missing.some(isFresh);
   return {
     state,
     send,
+    ask: (text: string) => send.mutate({ id: crypto.randomUUID(), text }),
     restart,
     messages: [...(state.data?.messages ?? []), ...missing] satisfies ChatMessage[],
-    waiting: Boolean(state.data?.waiting) || missing.some(isFresh),
+    waiting,
+    busy: send.isPending || waiting,
   };
 }
 

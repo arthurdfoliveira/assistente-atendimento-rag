@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { useLocation } from "react-router";
 
 import { client, unwrap } from "../../api/client";
 
@@ -12,17 +13,24 @@ export function useBrand() {
   });
 }
 
-/** Aplica a marca à página inteira: cor de destaque, título e ícone da aba. */
+/** O mesmo título do index.html, que é o que o LinkedIn e o Google leem. */
+export const SITE_TITLE = "Chatbot de atendimento para empresas";
+
+/**
+ * Aplica a marca: cor de destaque, título e ícone da aba. A página inicial apresenta o projeto,
+ * e não o negócio, então fica com o título dela.
+ */
 export function BrandTheme() {
   const { data } = useBrand();
+  const landing = useLocation().pathname === "/";
 
   useEffect(() => {
     if (!data) return;
     document.documentElement.style.setProperty("--brand", data.color);
-    document.title = data.name;
+    document.title = landing ? SITE_TITLE : data.name;
     const icon = document.querySelector<HTMLLinkElement>("link[rel=icon]");
-    if (icon && data.logo) icon.href = asImage(data.logo);
-  }, [data]);
+    if (icon && data.logo && !landing) icon.href = asImage(data.logo);
+  }, [data, landing]);
 
   return null;
 }

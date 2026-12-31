@@ -12,6 +12,7 @@ import { ChatPage } from "./features/chat/ChatPage";
 import { ConversationsPage } from "./features/conversations/ConversationsPage";
 import { DocumentsPage } from "./features/documents/DocumentsPage";
 import { HomePage } from "./features/home/HomePage";
+import { LandingPage } from "./features/landing/LandingPage";
 
 export function App() {
   return (
@@ -20,8 +21,8 @@ export function App() {
       <Routes>
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/painel/*" element={<Panel />} />
-        {/* A landing page pública entra aqui na sessão 16 */}
-        <Route path="*" element={<Navigate to="/painel" replace />} />
+        <Route path="/" element={<LandingPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
   );

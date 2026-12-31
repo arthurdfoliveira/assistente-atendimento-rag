@@ -536,3 +536,55 @@ test("começar outra conversa pede confirmação e limpa a tela", async () => {
   expect(await screen.findByText("Como posso ajudar?")).toBeVisible();
   expect(screen.queryByText("Olá!")).toBeNull();
 });
+
+// --- página inicial ---
+
+const EMPTY_CHAT = {
+  business: "Negócio Teste",
+  waiting: false,
+  with_human: false,
+  messages: [],
+} satisfies Schemas["ChatState"];
+
+test("a página inicial conversa de verdade e fica com o título do projeto", async () => {
+  const sent = vi.fn();
+  server.use(
+    loggedOut,
+    http.get("*/api/chat", () => HttpResponse.json(EMPTY_CHAT)),
+    http.post("*/api/chat/messages", async ({ request }) => {
+      sent(await request.json());
+      return new HttpResponse(null, { status: 202 });
+    }),
+  );
+  const user = open("/");
+
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Um chatbot que atende");
+  const question = screen.getByRole("button", { name: "Vai abrir amanhã?" });
+  await waitFor(() => expect(question).toBeEnabled());
+  await user.click(question);
+
+  await waitFor(() =>
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ text: "Vai abrir amanhã?" })),
+  );
+  const chat = screen.getByRole("region", { name: "Chat de demonstração" });
+  expect(await within(chat).findByText("Vai abrir amanhã?")).toBeVisible();
+  // O negócio é só o exemplo: o nome dele aparece no chat, e não na aba
+  expect(await within(chat).findByText("Negócio Teste")).toBeVisible();
+  expect(document.title).toBe("Chatbot de atendimento para empresas");
+});
+
+test("com a API fora do ar, a página inicial continua legível", async () => {
+  server.use(http.get("*/api/chat", () => fail(500, "Erro interno")));
+  open("/");
+
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByRole("heading", { name: /Pedir para a IA/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Vai abrir amanhã?" })).toBeDisabled();
+});
+
+test("um endereço que não existe leva à página inicial", async () => {
+  server.use(http.get("*/api/chat", () => HttpResponse.json(EMPTY_CHAT)));
+  open("/nao-existe");
+
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Um chatbot");
+});
