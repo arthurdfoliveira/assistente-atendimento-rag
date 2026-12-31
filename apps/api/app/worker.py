@@ -7,6 +7,7 @@ usado: a própria API processa.
 import logging
 import uuid
 from contextlib import AsyncExitStack
+from dataclasses import replace
 from typing import Any, ClassVar
 
 import httpx2
@@ -73,7 +74,9 @@ class WorkerSettings:
     ]
     on_startup = startup
     on_shutdown = shutdown
-    redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
+    # O padrão do arq é desistir em 1 s, e aí o worker morre. Um pico de uso da máquina, como
+    # carregar o modelo de embedding, já passa disso.
+    redis_settings = replace(RedisSettings.from_dsn(get_settings().redis_url), conn_timeout=15)
     job_serializer = serialize
     job_deserializer = deserialize
     # Cabe o pior caso do agente: duas tentativas de 40 s e a pausa entre elas
