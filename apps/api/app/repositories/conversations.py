@@ -1,8 +1,8 @@
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import Select, func, or_, select, text, true
+from sqlalchemy import ColumnElement, Select, func, or_, select, text, true
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -111,6 +111,19 @@ async def find_incoming(
     return (await session.scalars(query)).one_or_none()
 
 
+def _next_moment(conversation_id: uuid.UUID) -> ColumnElement[datetime]:
+    """A hora de gravar uma mensagem, sempre depois da última desta conversa.
+
+    O relógio pode voltar: o sistema o acerta de tempos em tempos, e um segundo para trás
+    bastava para a resposta aparecer antes da pergunta.
+    """
+    last = select(func.max(Message.created_at) + timedelta(microseconds=1)).where(
+        Message.conversation_id == conversation_id
+    )
+    # Na primeira mensagem não há última, e o greatest ignora o nulo
+    return func.greatest(func.clock_timestamp(), last.scalar_subquery())
+
+
 async def add_incoming(
     session: AsyncSession, conversation: Conversation, incoming: IncomingMessage
 ) -> None:
@@ -124,6 +137,7 @@ async def add_incoming(
             external_id=incoming.external_id,
             role=MessageRole.CUSTOMER,
             content=incoming.text,
+            created_at=_next_moment(conversation.id),
         )
         .on_conflict_do_nothing(index_elements=["tenant_id", "channel", "external_id"])
     )
@@ -176,6 +190,7 @@ def add_reply(
             content=content,
             model=model,
             sources=sources,
+            created_at=_next_moment(conversation.id),
         )
     )
 
@@ -190,6 +205,7 @@ async def add_human_reply(
         external_id=external_id,
         role=MessageRole.HUMAN,
         content=content,
+        created_at=_next_moment(conversation.id),
     )
     session.add(message)
     await session.flush()
