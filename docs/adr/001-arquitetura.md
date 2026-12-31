@@ -323,6 +323,11 @@ JWT em `localStorage`, mais simples porém mais exposto.
 **Consequências:** as rotas do painel precisam de guarda no front, e a API
 valida o cookie em cada rota protegida.
 
+**Revisão na sessão 16 (landing page):** a página apresenta o projeto, e não o negócio de
+exemplo, então não usa a marca dele. O chat é o mesmo componente de `/chat`, sem iframe: a
+política de segurança do site proíbe ser aberto dentro de outra página. Quem ainda não escreveu
+não gera consultas repetidas à API.
+
 **Revisão na sessão 9 (2026-12-28):**
 
 - **Sem cadastro aberto:** o usuário nasce por comando (`make usuario`), com senha

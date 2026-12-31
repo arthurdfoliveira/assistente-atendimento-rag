@@ -6,8 +6,8 @@ Um chatbot que automatiza o atendimento a clientes de uma empresa. Ele responde 
 documentos do negócio, agenda horários e passa a conversa para uma pessoa quando precisa. A
 equipe acompanha tudo por um painel.
 
-**Teste agora:** [chat no navegador](https://assistente-atendimento-rag.vercel.app/chat) ou
-[bot no Telegram](https://t.me/AssistentePulso_bot). Os dados são fictícios.
+**Teste agora:** [no navegador](https://assistente-atendimento-rag.vercel.app) ou
+[no Telegram](https://t.me/AssistentePulso_bot). Os dados são fictícios.
 
 ![Um cliente pergunta o preço de uma sessão, pede um horário e recebe um resumo para confirmar](docs/img/chat.jpg)
 

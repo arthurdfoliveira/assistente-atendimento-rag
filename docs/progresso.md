@@ -599,6 +599,24 @@ números não pega isso.
 
 ---
 
+## Sessão 16 (landing page): 2026-12-31 (esperando aprovação)
+
+### Feito
+
+- Página inicial em `/`, com o chat de verdade dentro. Antes, `/` levava ao login do painel.
+- A página usa cores neutras: o laranja e a logo da Pulso só aparecem no chat e no painel.
+- Prévia do link (título, descrição e `public/previa.png`) e página liberada para o Google.
+  O painel e o `/chat` continuam fora da busca.
+- O chat virou um componente (`features/chat/Conversation.tsx`), usado em `/` e em `/chat`.
+
+### Falta
+
+- [ ] Encaixar o vídeo entre a abertura e a parte da conferência, e no README.
+- [ ] Revisar o repositório antes do post.
+- [ ] Conferir a prévia em https://www.linkedin.com/post-inspector/ depois de publicar.
+
+---
+
 ## Como retomar (depois de reiniciar o computador)
 
 Os passos 5 a 7 (túnel e webhook) só são necessários para testar o bot no
