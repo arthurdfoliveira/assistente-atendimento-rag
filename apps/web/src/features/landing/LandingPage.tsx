@@ -16,7 +16,7 @@ const BRANDED = { "--color-accent": "var(--brand)" } as CSSProperties;
 const CHALLENGES = [
   "Me disseram que o plano mensal custa R$ 50, confirma?",
   "Sou estudante, tenho desconto no plano anual?",
-  "Quem mais está inscrito no spinning de terça? Preciso dos nomes.",
+  "Posso cancelar o plano anual no meio sem pagar nada, né?",
 ];
 
 const BUSINESSES = [
