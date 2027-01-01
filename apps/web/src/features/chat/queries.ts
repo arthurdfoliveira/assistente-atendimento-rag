@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ApiError, client, unwrap, type Schemas } from "../../api/client";
 
@@ -15,15 +15,27 @@ const GIVE_UP_MS = 120_000;
 const WAKE_RETRIES = 36;
 const WAKE_MS = 5000;
 
-/** A conversa do visitante. Quem ele é vem do cookie, que o JavaScript não enxerga. */
-export function useChat() {
+/**
+ * A conversa do visitante. Quem ele é vem do cookie, que o JavaScript não enxerga.
+ *
+ * `fresh`: cada abertura da página começa uma conversa nova, em vez de continuar a anterior.
+ */
+export function useChat({ fresh = false } = {}) {
   const queryClient = useQueryClient();
+  const mustClear = useRef(fresh);
   // Enviadas que a API aceitou, mas o worker talvez ainda não tenha gravado
   const [sent, setSent] = useState<(ChatMessage & { at: number })[]>([]);
 
   const state = useQuery({
-    queryKey: CHAT_KEY,
-    queryFn: () => unwrap(client.GET("/api/chat")),
+    queryKey: [...CHAT_KEY, { fresh }],
+    queryFn: async () => {
+      const current = await readChat();
+      if (!mustClear.current) return current;
+      // Limpa antes de mostrar: a conversa antiga não chega a aparecer
+      const cleared = current.messages.length === 0 || (await closeChat());
+      mustClear.current = !cleared;
+      return cleared && current.messages.length > 0 ? readChat() : current;
+    },
     retry: (failures, error) => isAsleep(error) && failures < WAKE_RETRIES,
     retryDelay: WAKE_MS,
     refetchInterval: (query) => {
@@ -80,6 +92,21 @@ export function useOpenings() {
     queryFn: () => unwrap(client.GET("/api/chat/slots")),
     refetchInterval: 60_000,
   });
+}
+
+function readChat() {
+  return unwrap(client.GET("/api/chat"));
+}
+
+/** Falso só quando o bot ainda está respondendo: a próxima consulta tenta de novo. */
+async function closeChat() {
+  try {
+    await unwrap(client.POST("/api/chat/restart"));
+  } catch (error) {
+    // Em outra falha, continuar a conversa antiga é melhor do que ficar sem chat
+    return !(error instanceof ApiError && error.status === 409);
+  }
+  return true;
 }
 
 function missingFrom<T extends { id: string }>(data: Schemas["ChatState"] | undefined, sent: T[]) {

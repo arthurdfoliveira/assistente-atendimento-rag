@@ -579,6 +579,31 @@ test("a página inicial conversa de verdade e fica com o título do projeto", as
   expect(document.title).toBe("Assistente de atendimento para empresas");
 });
 
+test("a página inicial abre com a conversa limpa, mesmo para quem já conversou", async () => {
+  const { chat } = liveChat();
+  const at = "2027-01-04T12:00:00Z";
+  chat.messages.push({ id: "m1", role: "bot", text: "Resposta antiga", created_at: at });
+  // Na primeira tentativa o bot ainda está respondendo
+  const restart = vi.fn(() => {
+    if (restart.mock.calls.length === 1) return fail(409, "Espere a resposta chegar.");
+    chat.messages = [];
+    return new HttpResponse(null, { status: 204 });
+  });
+  chat.waiting = true;
+  server.use(http.post("*/api/chat/restart", restart));
+  const user = open("/");
+
+  expect(await screen.findByText("Como posso ajudar?", {}, { timeout: 3000 })).toBeVisible();
+  expect(screen.queryByText("Resposta antiga")).toBeNull();
+  expect(restart).toHaveBeenCalledTimes(2);
+
+  // Depois de limpa, a conversa desta visita não é apagada de novo
+  chat.waiting = false;
+  await user.type(screen.getByLabelText("Mensagem"), "oi{Enter}");
+  expect(await screen.findByText("oi")).toBeVisible();
+  expect(restart).toHaveBeenCalledTimes(2);
+});
+
 test("com a API fora do ar, a página inicial continua legível", async () => {
   server.use(http.get("*/api/chat", () => fail(500, "Erro interno")));
   open("/");

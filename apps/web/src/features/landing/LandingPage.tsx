@@ -89,12 +89,12 @@ const TRICKS = [
 ];
 
 export function LandingPage() {
-  const chat = useChat();
+  const chat = useChat({ fresh: true });
   return (
     <div style={NEUTRAL} className="overflow-x-clip">
       <Header />
       <main>
-        <section className="mx-auto grid max-w-7xl items-center gap-10 px-4 pt-8 pb-20 sm:px-8 lg:grid-cols-[1fr_30rem] lg:gap-16 lg:pt-12">
+        <section className="mx-auto grid max-w-7xl items-start gap-10 px-4 pt-4 pb-20 sm:px-8 lg:grid-cols-[1fr_30rem] lg:gap-16">
           <div>
             <h1 className="font-display text-4xl text-balance sm:text-6xl">
               Um assistente que atende os clientes da sua empresa
@@ -207,9 +207,8 @@ function showChat() {
 
 function Header() {
   return (
-    <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-5 text-sm sm:px-8">
-      <p className="font-semibold">Assistente de atendimento</p>
-      <nav aria-label="Links do projeto" className="flex gap-5">
+    <header className="mx-auto flex max-w-7xl justify-end px-4 py-4 text-sm sm:px-8">
+      <nav aria-label="Links do projeto">
         <Out href={LINKEDIN}>LinkedIn</Out>
       </nav>
     </header>
