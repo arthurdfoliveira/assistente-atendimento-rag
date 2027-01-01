@@ -613,11 +613,12 @@ números não pega isso.
 - Prévia do link (título, descrição e `public/previa.png`) e página liberada para o Google.
   O painel e o `/chat` continuam fora da busca.
 - O chat virou um componente (`features/chat/Conversation.tsx`), usado em `/` e em `/chat`.
+- O número do trecho (`[1]`), que a IA às vezes copiava para a frase, é tirado antes da
+  conferência (`SOURCE_MARK` em `assistant.py`). O texto conferido é o que o cliente lê.
 
 ### Falta
 
 - [ ] Encaixar o vídeo entre a abertura e a parte da conferência, e no README.
-- [ ] O marcador de trecho `[1]` às vezes escapa para o texto do cliente (visto uma vez).
 - [ ] Revisar o repositório antes do post.
 - [ ] Conferir a prévia em https://www.linkedin.com/post-inspector/ depois de publicar.
 
