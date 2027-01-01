@@ -599,7 +599,7 @@ números não pega isso.
 
 ---
 
-## Sessão 16 (landing page): 2026-12-31 (esperando aprovação)
+## Sessão 16 (landing page): 2026-12-31 e 2027-01-01 (no ar)
 
 ### Feito
 
