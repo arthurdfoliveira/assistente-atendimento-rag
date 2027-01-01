@@ -14,7 +14,7 @@ export function useBrand() {
 }
 
 /** O mesmo título do index.html, que é o que o LinkedIn e o Google leem. */
-export const SITE_TITLE = "Chatbot de atendimento para empresas";
+export const SITE_TITLE = "Assistente de atendimento para empresas";
 
 /**
  * Aplica a marca: cor de destaque, título e ícone da aba. A página inicial apresenta o projeto,

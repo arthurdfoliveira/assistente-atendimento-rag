@@ -558,19 +558,25 @@ test("a página inicial conversa de verdade e fica com o título do projeto", as
   );
   const user = open("/");
 
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Um chatbot que atende");
-  const question = screen.getByRole("button", { name: "Vai abrir amanhã?" });
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Um assistente que atende");
+  const question = screen.getByRole("button", {
+    name: "Sou estudante, tenho desconto no plano anual?",
+  });
   await waitFor(() => expect(question).toBeEnabled());
   await user.click(question);
 
   await waitFor(() =>
-    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ text: "Vai abrir amanhã?" })),
+    expect(sent).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Sou estudante, tenho desconto no plano anual?" }),
+    ),
   );
   const chat = screen.getByRole("region", { name: "Chat de demonstração" });
-  expect(await within(chat).findByText("Vai abrir amanhã?")).toBeVisible();
+  expect(
+    await within(chat).findByText("Sou estudante, tenho desconto no plano anual?"),
+  ).toBeVisible();
   // O negócio é só o exemplo: o nome dele aparece no chat, e não na aba
   expect(await within(chat).findByText("Negócio Teste")).toBeVisible();
-  expect(document.title).toBe("Chatbot de atendimento para empresas");
+  expect(document.title).toBe("Assistente de atendimento para empresas");
 });
 
 test("com a API fora do ar, a página inicial continua legível", async () => {
@@ -578,13 +584,15 @@ test("com a API fora do ar, a página inicial continua legível", async () => {
   open("/");
 
   expect(await screen.findByRole("alert")).toBeVisible();
-  expect(screen.getByRole("heading", { name: /Pedir para a IA/ })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Vai abrir amanhã?" })).toBeDisabled();
+  expect(screen.getByRole("heading", { name: /70 de 70/ })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Sou estudante, tenho desconto no plano anual?" }),
+  ).toBeDisabled();
 });
 
 test("um endereço que não existe leva à página inicial", async () => {
   server.use(http.get("*/api/chat", () => HttpResponse.json(EMPTY_CHAT)));
   open("/nao-existe");
 
-  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Um chatbot");
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Um assistente");
 });
