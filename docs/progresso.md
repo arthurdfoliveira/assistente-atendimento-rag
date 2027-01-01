@@ -605,6 +605,9 @@ números não pega isso.
 
 - Página inicial em `/`, com o chat de verdade dentro. Antes, `/` levava ao login do painel.
 - A página usa cores neutras: o laranja e a logo da Pulso só aparecem no chat e no painel.
+- Textos voltados para quem contrataria o serviço, sem detalhes técnicos. A parte da confiança
+  mostra só o que foi medido (`evals/resultados/2026-12-31.json`) e respostas reais da IA. Ao
+  rodar `make evals SALVAR=1` de novo, confira se os números da página continuam valendo.
 - Prévia do link (título, descrição e `public/previa.png`) e página liberada para o Google.
   O painel e o `/chat` continuam fora da busca.
 - O chat virou um componente (`features/chat/Conversation.tsx`), usado em `/` e em `/chat`.
@@ -612,6 +615,7 @@ números não pega isso.
 ### Falta
 
 - [ ] Encaixar o vídeo entre a abertura e a parte da conferência, e no README.
+- [ ] O marcador de trecho `[1]` às vezes escapa para o texto do cliente (visto uma vez).
 - [ ] Revisar o repositório antes do post.
 - [ ] Conferir a prévia em https://www.linkedin.com/post-inspector/ depois de publicar.
 
