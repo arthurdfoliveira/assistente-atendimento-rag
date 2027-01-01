@@ -223,6 +223,37 @@ async def test_fonte_e_negrito_escritos_pelo_modelo_sao_removidos() -> None:
     assert reply.text == "O corte custa R$ 40,00."
 
 
+@pytest.mark.parametrize(
+    ("written", "expected"),
+    [
+        ("O corte custa R$ 40,00 [1].", "O corte custa R$ 40,00."),
+        ("O corte custa R$ 40,00[1][2], à vista.", "O corte custa R$ 40,00, à vista."),
+        ("[1, 2] O corte custa R$ 40,00.", "O corte custa R$ 40,00."),
+        ("O corte custa R$ 40,00【1】.", "O corte custa R$ 40,00."),
+        # Colchetes com outra coisa fazem parte da mensagem
+        ("O corte [social] custa R$ 40,00.", "O corte [social] custa R$ 40,00."),
+    ],
+)
+async def test_numero_do_trecho_nao_chega_ao_cliente(written: str, expected: str) -> None:
+    llm = FakeLLM(SEARCH, draft("answer", written, 1))
+
+    assert (await ask(llm)).text == expected
+    assert len(llm.requests) == 2  # não precisou refazer
+
+
+async def test_tirar_o_numero_do_trecho_nao_afrouxa_a_conferencia() -> None:
+    llm = FakeLLM(
+        SEARCH,
+        draft("answer", "O corte custa R$ 35,00 [1].", 1),
+        draft("answer", "[1]", 1),
+        draft("answer", "O corte custa R$ 40,00.", 1),
+    )
+
+    assert (await ask(llm)).text == "O corte custa R$ 40,00."
+    assert "R$ 35,00" in llm.complaints
+    assert "Escreva a mensagem" in llm.complaints
+
+
 async def test_reserva_assume_quando_o_principal_falha() -> None:
     main = FakeLLM(ModelHTTPError(429, "principal"), name="principal")
     backup = FakeLLM(SEARCH, draft("answer", "O corte custa R$ 40,00.", 1), name="reserva")

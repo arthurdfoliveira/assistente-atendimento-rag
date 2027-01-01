@@ -130,6 +130,8 @@ REFUSAL = re.compile(r"\bn[ãa]o\s+(consigo|posso)\b|\bs[óo]\s+posso\b", re.IGN
 # Alguns modelos usam espaços e hífens especiais, que atrapalham busca e comparação
 PLAIN_CHARS = str.maketrans({"\u00a0": " ", "\u202f": " ", "\u2009": " ", "\u2011": "-"})
 SPACED_PERCENT = re.compile(r"(?<=\d)\s+%")
+# "[1]", "[1, 2]" ou "【1】": o número do trecho, que o modelo às vezes copia para a frase
+SOURCE_MARK = re.compile(r"\s*[\[【]\s*\d{1,2}(?:\s*[,;]\s*\d{1,2})*\s*[\]】]")
 SOURCE_LINE = re.compile(r"^\W*fontes?\W*:.*$", re.IGNORECASE | re.MULTILINE)
 
 
@@ -371,6 +373,11 @@ def check_grounding(ctx: RunContext[Deps], draft: Output) -> Output:
     """Barra a resposta que não se apoia nos documentos. O modelo tem de refazer."""
     if not isinstance(draft, Draft):
         return draft  # texto do sistema, não do modelo
+
+    # Antes da conferência, e não depois: o que se confere é o que o cliente vai ler
+    draft = draft.model_copy(update={"text": SOURCE_MARK.sub("", draft.text).strip()})
+    if not draft.text:
+        raise _redo("resposta vazia", "Escreva a mensagem para o cliente em `text`.")
 
     deps = ctx.deps
     if draft.kind == "schedule" and not deps.agenda_texts:
