@@ -605,6 +605,8 @@ números não pega isso.
 
 - Página inicial em `/`, com o chat de verdade dentro. Antes, `/` levava ao login do painel.
 - A página usa cores neutras: o laranja e a logo da Pulso só aparecem no chat e no painel.
+- Cada abertura da página encerra a conversa anterior do visitante e começa outra. Em `/chat`
+  ela continua de onde parou. O limite de mensagens por pessoa não zera.
 - Textos voltados para quem contrataria o serviço, sem detalhes técnicos. A parte da confiança
   mostra só o que foi medido (`evals/resultados/2026-12-31.json`) e respostas reais da IA. Ao
   rodar `make evals SALVAR=1` de novo, confira se os números da página continuam valendo.
